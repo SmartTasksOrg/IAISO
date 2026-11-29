@@ -53,11 +53,11 @@
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "@types/jsonwebtoken": "^9.0.6",
-    "@types/node": "^22.0.0",
-    "tsx": "^4.19.2",
-    "typescript": "^5.6.3",
-    "vite": "^8.3.6",
-    "vitest": "^5.1.0"
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
   },
   "peerDependencies": {
     "@anthropic-ai/sdk": "^0.91.0",
