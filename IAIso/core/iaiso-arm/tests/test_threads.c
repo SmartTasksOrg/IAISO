@@ -16,7 +16,7 @@ static void *worker(void *arg) {
     char who[16]; snprintf(who, sizeof who, "user-%d", id);
     for (int i = 0; i < 2000; i++) {
         iaiso_consent_scope sc; char err[IAISO_ERR_LEN];
-        if (iaiso_consent_verify(tokens[id], (const uint8_t *)"k", 1, "iaiso", 1010, 0, NULL, NULL, NULL, &sc, err) != IAISO_CONSENT_OK
+        if (iaiso_consent_verify(tokens[id], (const uint8_t *)"k-0123456789abcdef0123456789abcdef", 32, "iaiso", 1010, 0, NULL, NULL, NULL, &sc, err) != IAISO_CONSENT_OK
             || strcmp(sc.sub, who)) bad[id]++;
     }
     iaiso_config c; iaiso_config_default(&c);
@@ -31,7 +31,7 @@ int main(void) {
     const char *sc[] = {"tools"};
     for (int i = 0; i < THREADS; i++) {
         char who[16]; snprintf(who, sizeof who, "user-%d", i);
-        iaiso_consent_issue((const uint8_t *)"k", 1, "iaiso", who, sc, 1, NULL, NULL, 1000, 60, "j", tokens[i], sizeof tokens[i]);
+        iaiso_consent_issue((const uint8_t *)"k-0123456789abcdef0123456789abcdef", 32, "iaiso", who, sc, 1, NULL, NULL, 1000, 60, "j", tokens[i], sizeof tokens[i]);
     }
     pthread_t t[THREADS];
     for (long i = 0; i < THREADS; i++) pthread_create(&t[i], NULL, worker, (void *)i);

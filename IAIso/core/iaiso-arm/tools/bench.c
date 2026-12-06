@@ -25,11 +25,11 @@ int main(void) {
     for (int i = 0; i < N; i++) iaiso_governor_step(&g, &in);
     double gs = (now() - t0) / N;
     const char *sc[] = {"tools"}; char tok[1024];
-    iaiso_consent_issue((const uint8_t *)"k", 1, "iaiso", "u", sc, 1, NULL, NULL, 1000, 60, "j", tok, sizeof tok);
+    iaiso_consent_issue((const uint8_t *)"k-0123456789abcdef0123456789abcdef", 32, "iaiso", "u", sc, 1, NULL, NULL, 1000, 60, "j", tok, sizeof tok);
     iaiso_consent_scope s;
     int M = 20000;
     t0 = now();
-    for (int i = 0; i < M; i++) iaiso_consent_verify(tok, (const uint8_t *)"k", 1, "iaiso", 1010, 0, NULL, NULL, NULL, &s, err);
+    for (int i = 0; i < M; i++) iaiso_consent_verify(tok, (const uint8_t *)"k-0123456789abcdef0123456789abcdef", 32, "iaiso", 1010, 0, NULL, NULL, NULL, &s, err);
     double vs = (now() - t0) / M;
     printf("{\"engine_step_ns\":%.1f,\"governor_step_ns\":%.1f,\"hs256_verify_ns\":%.1f,\"arch\":\"%s\"}\n", es, gs, vs,
 #if defined(__aarch64__)

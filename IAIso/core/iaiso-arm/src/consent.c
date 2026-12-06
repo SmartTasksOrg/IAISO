@@ -2,6 +2,7 @@
  * does not implement yet; see README "Conformance"). Order of checks: structure, header alg (only HS256, never
  * "none"), signature (constant-time), claims, issuer, expiry, iat, revocation, execution binding.
  * SPDX-License-Identifier: Apache-2.0 */
+#define _DEFAULT_SOURCE 1
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -10,6 +11,8 @@
 #include "json.h"
 
 #define MAX_TOKEN 8192
+#define MIN_HS256_KEY 32                 /* spec/consent README: HS256 secrets MUST be >= 256 bits (verifier V1) */
+#define MAX_LEEWAY (366LL * 86400LL)     /* bounded so now +/- leeway cannot overflow (verifier V3) */
 
 static iaiso_consent_status inv(char err[IAISO_ERR_LEN], iaiso_consent_status st, const char *msg) {
     if (err) snprintf(err, IAISO_ERR_LEN, "%s", msg);
@@ -60,6 +63,9 @@ iaiso_consent_status iaiso_consent_verify(const char *token, const uint8_t *key,
                                           iaiso_revoked_fn revoked, void *rctx, iaiso_consent_scope *out,
                                           char err[IAISO_ERR_LEN]) {
     if (!token) return inv(err, IAISO_CONSENT_INVALID, "no token");
+    if (!key || key_len < MIN_HS256_KEY) return inv(err, IAISO_CONSENT_INVALID, "HS256 key shorter than 256 bits");
+    if (leeway < 0 || leeway > MAX_LEEWAY) return inv(err, IAISO_CONSENT_INVALID, "leeway out of range [0, 366 days]");
+    if (now < -9000000000000000000LL || now > 9000000000000000000LL) return inv(err, IAISO_CONSENT_INVALID, "now out of range");
     size_t tl = strlen(token);
     if (tl == 0 || tl > MAX_TOKEN) return inv(err, IAISO_CONSENT_INVALID, "token length out of range");
     const char *d1 = memchr(token, '.', tl);
@@ -79,7 +85,8 @@ iaiso_consent_status iaiso_consent_verify(const char *token, const uint8_t *key,
     jv *h = json_parse(&a, (const char *)hdr, (size_t)hl, perr, sizeof perr);
     const jv *alg = h ? json_get(h, "alg") : NULL;
     if (!h || h->t != J_OBJ || !alg || alg->t != J_STR) { st = inv(err, IAISO_CONSENT_INVALID, "bad header"); goto done; }
-    if (strcmp(alg->s, "HS256") != 0) { st = inv(err, IAISO_CONSENT_INVALID, "algorithm not allowed (only HS256)"); goto done; }
+    /* compare length too: an embedded \u0000 ("HS256\u0000x") must not read as HS256 (verifier V2) */
+    if (alg->slen != 5 || memcmp(alg->s, "HS256", 5) != 0) { st = inv(err, IAISO_CONSENT_INVALID, "algorithm not allowed (only HS256)"); goto done; }
     if (sl != 32) { st = inv(err, IAISO_CONSENT_INVALID, "signature verification failed"); goto done; }
     uint8_t mac[32];
     iaiso_hmac_sha256(key, key_len, token, (size_t)(d2 - token), mac);
@@ -128,6 +135,7 @@ int iaiso_consent_issue(const uint8_t *key, size_t key_len, const char *issuer, 
                         const char *const *scopes, int n_scopes, const char *execution_id, const char *metadata_json,
                         int64_t now, int64_t ttl, const char *jti, char *out, size_t out_len) {
     if (!issuer || !subject || !jti || ttl <= 0 || n_scopes < 0 || n_scopes > IAISO_MAX_SCOPES) return -1;
+    if (!key || key_len < MIN_HS256_KEY) return -1;          /* never sign with a short secret */
     for (int i = 0; i < n_scopes; i++) if (!iaiso_scope_valid(scopes[i])) return -1;
     char payload[4096]; size_t pos = 0;
     char num[32];
@@ -167,4 +175,32 @@ int iaiso_consent_issue(const uint8_t *key, size_t key_len, const char *issuer, 
     size_t k3 = iaiso_b64url_encode(mac, 32, out + k, out_len - k);
     if (!k3) return -1;
     return (int)(k + k3);
+}
+
+#if !defined(IAISO_FREESTANDING) && defined(__linux__)
+#include <sys/random.h>
+#endif
+#include <stdio.h>
+
+/* generate_hs256_secret() equivalent (spec MUST): CSPRNG bytes. Returns 0, or -1 when no CSPRNG is available. */
+int iaiso_consent_generate_secret(uint8_t *out, size_t len) {
+    if (!out || len < MIN_HS256_KEY) return -1;
+#if !defined(IAISO_FREESTANDING) && defined(__linux__)
+    size_t got = 0;
+    while (got < len) {
+        ssize_t n = getrandom(out + got, len - got, 0);
+        if (n <= 0) return -1;
+        got += (size_t)n;
+    }
+    return 0;
+#elif !defined(IAISO_FREESTANDING)
+    FILE *f = fopen("/dev/urandom", "rb");
+    if (!f) return -1;
+    size_t n = fread(out, 1, len, f);
+    fclose(f);
+    return n == len ? 0 : -1;
+#else
+    (void)out; (void)len;
+    return -1;
+#endif
 }

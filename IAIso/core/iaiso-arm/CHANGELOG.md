@@ -12,4 +12,7 @@ Built in a five-round governed sprint battle; every change landed as a STAPP (se
 - Upper layers: flat C API, Python binding (differential test against the Python reference), SmartFabric fingerprint
   bound to attestation, tighten-only profiles. Round 4 fixes ARM-D09, D10, D12.
 - Round 5 fix ARM-D13: the governor refuses providers without work counters (the timer); README example corrected.
+- Independent verifier fixes: HS256 keys under 256 bits refused, `alg` and object keys with embedded NUL rejected,
+  leeway bounded, CSPRNG secret generator added, fuzz target extended to the signed-claims path, sanitize target runs
+  test_profile, release gates restated with run times and per-machine bench ranges.
 - Hardening: libFuzzer, ASan/UBSan, TSan, micro-benchmark, threat model, quickstart.

@@ -150,6 +150,10 @@ typedef int (*iaiso_revoked_fn)(void *ctx, const char *jti);
 
 /* iaiso_consent_verify keeps all state on the caller's stack and may be called from several threads (ARM-D04). */
 #define IAISO_CONSENT_VERIFY_REENTRANT 1
+/* HS256 keys shorter than 32 bytes are refused by issue and verify; leeway must be in [0, 366 days]. */
+#define IAISO_HAVE_SECRET_GENERATOR 1
+/* generate_hs256_secret() equivalent: len (>= 32) CSPRNG bytes. 0 ok, -1 when no CSPRNG is available. */
+int iaiso_consent_generate_secret(uint8_t *out, size_t len);
 
 /* Verify an HS256 token. Rejects every other alg (including "none"). now = Unix seconds.
  * execution_id may be NULL. leeway in seconds. */

@@ -94,6 +94,9 @@ sanitize:
 	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
 	  tests/test_hw.c $(CORE) $(HW) -lm -o $(B)/san/test_hw
 	./$(B)/san/test_hw tests/fixtures
+	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
+	  tests/test_profile.c $(CORE) $(HW) -lm -o $(B)/san/test_profile
+	./$(B)/san/test_profile profiles
 
 # Hardening (round 5): libFuzzer + ASan/UBSan on the parsers, TSan on concurrent verification, micro-benchmark
 fuzz:

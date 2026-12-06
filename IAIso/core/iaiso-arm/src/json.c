@@ -164,6 +164,7 @@ static int pcontainer(jp *s, jv *v, int obj) {
         if (obj) {
             size_t kl;
             if (pstr(s, &keys[n], &kl)) return -1;
+            if (strlen(keys[n]) != kl) return fail(s, "NUL in object key");   /* keys are C strings (verifier V2) */
             ws(s);
             if (s->p >= s->end || *s->p != ':') return fail(s, "expected ':'");
             s->p++;

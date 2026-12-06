@@ -32,6 +32,8 @@ Requirements: a C99 compiler; for `test-qemu`, `aarch64-linux-gnu-gcc` and `qemu
 
 What the vectors do not prove:
 
+- **HS256 keys must be at least 32 bytes** (the spec's 256-bit rule): shorter keys are refused by issue and verify.
+  `iaiso_consent_generate_secret()` is the spec's `generate_hs256_secret()` equivalent.
 - **RS256 is not implemented.** `spec/consent/README.md` section 1 makes RS256 a MUST. iaiso-arm verifies HS256
   only and rejects every other `alg`, including `none`. It passes all consent vectors because they are HS256.
 - **QEMU is not silicon.** The aarch64 column is emulated execution of real aarch64 code.

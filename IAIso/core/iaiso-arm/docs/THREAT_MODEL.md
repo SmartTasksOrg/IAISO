@@ -13,8 +13,8 @@ bind the governor's configuration to an attested platform; it does not make the 
 | AT5 | Silent degradation to a provider with no work counters | binding, governor | `auto` raises instead of falling back to the timer (ARM-D09); the governor refuses any provider without work counters (ARM-D13) | none known |
 | AT6 | Fingerprint claims Layer 0 by flag | fleet | fingerprint built from the Governor; FAB-I-006 fails a hand-set claim (ARM-D10) | token signatures are not verified yet: attested means bound, not verified |
 | AT7 | Attestation replay | attestation | nonce hash in the challenge; one TSM entry per request with a generation check (ARM-D08) | verifier must keep nonces single-use (not implemented here) |
-| AT8 | JWT forgery or algorithm confusion | consent | HS256 only, `none` and every other alg rejected, constant-time MAC compare | RS256 (spec MUST) not implemented |
-| AT9 | Parser memory corruption | JSON, policy, consent | bounds-checked parser, depth limit 64; 5.3 million libFuzzer runs with ASan/UBSan, no finding | fuzzing time is minutes, not days |
+| AT8 | JWT forgery or algorithm confusion | consent | HS256 only; `none`, every other alg and an `alg` with an embedded NUL rejected; keys under 256 bits refused; CSPRNG secret generator; constant-time MAC compare | RS256 (spec MUST) not implemented |
+| AT9 | Parser memory corruption | JSON, policy, consent | bounds-checked parser, depth limit 64; 6.4 million libFuzzer runs with ASan/UBSan (1.0 million of them through the signed-claims path), no finding | fuzzing time is minutes, not days |
 | AT10 | Cap bypass by integer wrap | engine | saturating lifetime totals (ARM-D02) | none known |
 | AT11 | Audit loss through oversized tags | events | tags capped on a UTF-8 boundary with `tag_truncated` (ARM-D01) | tags longer than 200 bytes are cut |
 | AT12 | Data race in shared verification | consent | reentrant verify (ARM-D04); TSan run over 16,000 concurrent verifications | TSan covers the code paths exercised, not all |
