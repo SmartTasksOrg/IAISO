@@ -1,0 +1,275 @@
+/*
+ * iaiso-arm: IAIso reference port for the Arm stack (C99).
+ *
+ * Two halves:
+ *   1. a spec-conformant core (pressure engine, consent HS256, audit events, policy validation);
+ *   2. an Arm Layer 0: hardware signal providers, a physical pressure channel (dual-channel governor),
+ *      attestation binding and actuators.
+ *
+ * The core never allocates in iaiso_engine_step(). Engines are not thread-safe: one engine per execution
+ * (spec/pressure/README.md section 9).
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+#ifndef IAISO_ARM_H
+#define IAISO_ARM_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define IAISO_ARM_VERSION "0.1.0"
+#define IAISO_SPEC_EVENTS_SCHEMA_VERSION "1.0"
+#define IAISO_MAX_MODELS 16
+#define IAISO_MAX_NAME 64
+#define IAISO_ERR_LEN 160
+
+/* ------------------------------------------------------------------ pressure (spec/pressure) */
+
+typedef enum { IAISO_LC_INIT = 0, IAISO_LC_RUNNING, IAISO_LC_ESCALATED, IAISO_LC_RELEASED, IAISO_LC_LOCKED } iaiso_lifecycle;
+typedef enum { IAISO_OK = 0, IAISO_ESCALATED, IAISO_RELEASED, IAISO_LOCKED } iaiso_outcome;
+
+typedef struct {
+    char name[IAISO_MAX_NAME];
+    double usd_per_million;
+} iaiso_model_cost;
+
+typedef struct {
+    double escalation_threshold;    /* [0,1], default 0.85 */
+    double release_threshold;       /* [0,1], > escalation, default 0.95 */
+    double dissipation_per_step;    /* >= 0, default 0.02 */
+    double dissipation_per_second;  /* >= 0, default 0.0 */
+    double token_coefficient;       /* >= 0, per 1000 tokens, default 0.015 */
+    double tool_coefficient;        /* >= 0, default 0.08 */
+    double depth_coefficient;       /* >= 0, default 0.05 */
+    int post_release_lock;          /* default 1 */
+    /* 2.0 semantics (spec/pressure/vectors-2.json) */
+    int empty_step_dissipation;     /* 2.0 default 0; 1.x behaviour is 1 */
+    uint64_t max_total_tokens;      /* 0 disables */
+    uint64_t max_total_tool_calls;  /* 0 disables */
+    uint64_t max_total_steps;       /* 0 disables */
+    double budget_usd;              /* 0 disables */
+    int n_models;
+    iaiso_model_cost models[IAISO_MAX_MODELS];
+    int unpriced_is_set;            /* 0 = fail closed (highest listed price) */
+    double unpriced_usd_per_million;
+} iaiso_config;
+
+/* 2.0 defaults (the library default) and 1.x semantics (empty steps dissipate, unpriced models are free). */
+void iaiso_config_default(iaiso_config *c);
+void iaiso_config_default_v1(iaiso_config *c);
+/* 0 when valid; otherwise -1 and err holds a message naming the offending field. */
+int iaiso_config_validate(const iaiso_config *c, char err[IAISO_ERR_LEN]);
+
+typedef struct {
+    uint64_t tokens, tool_calls, depth;
+    const char *tag;   /* may be NULL */
+    const char *model; /* may be NULL */
+} iaiso_step_input;
+
+/* Audit event: data_json is a complete JSON object rendered by the engine (spec/events/README.md). */
+typedef struct {
+    const char *schema_version;
+    const char *execution_id;
+    const char *kind;
+    double timestamp;
+    const char *data_json;
+} iaiso_event;
+
+typedef void (*iaiso_sink_fn)(void *ctx, const iaiso_event *ev);
+typedef double (*iaiso_clock_fn)(void *ctx);
+
+typedef struct {
+    iaiso_config cfg;
+    char execution_id[IAISO_MAX_NAME * 2];
+    iaiso_sink_fn sink;
+    void *sink_ctx;
+    iaiso_clock_fn clock;
+    void *clock_ctx;
+    iaiso_clock_fn ts_clock;
+    void *ts_ctx;
+    /* event metadata merged into every engine.* payload, e.g. "channel":"physical" (JSON members, no braces) */
+    char meta_json[256];
+    /* state */
+    double pressure;
+    uint64_t step;
+    iaiso_lifecycle lifecycle;
+    double last_delta;
+    double last_step_at;
+    double spend_usd;
+    uint64_t total_tokens, total_tool_calls, total_steps;
+    char buf[1024]; /* event rendering buffer: no allocation on the hot path */
+} iaiso_engine;
+
+int iaiso_engine_init(iaiso_engine *e, const iaiso_config *cfg, const char *execution_id,
+                      iaiso_clock_fn clock, void *clock_ctx, iaiso_sink_fn sink, void *sink_ctx,
+                      char err[IAISO_ERR_LEN]);
+void iaiso_engine_set_timestamp_clock(iaiso_engine *e, iaiso_clock_fn ts, void *ctx);
+iaiso_outcome iaiso_engine_step(iaiso_engine *e, const iaiso_step_input *in);
+void iaiso_engine_reset(iaiso_engine *e);
+const char *iaiso_lifecycle_name(iaiso_lifecycle l);
+const char *iaiso_outcome_name(iaiso_outcome o);
+/* Hostile-input gate for decoded JSON values (spec/pressure/hostile.json): 0 if the value is a
+ * non-negative integer representable as uint64, else -1. */
+int iaiso_check_count(int is_number, int is_integer, double value, uint64_t *out);
+
+/* ------------------------------------------------------------------ consent (spec/consent) */
+
+typedef enum {
+    IAISO_CONSENT_OK = 0, IAISO_CONSENT_INVALID = 1, IAISO_CONSENT_EXPIRED = 2, IAISO_CONSENT_REVOKED = 3
+} iaiso_consent_status;
+
+#define IAISO_MAX_SCOPES 32
+typedef struct {
+    char sub[128];
+    char jti[128];
+    char iss[128];
+    char execution_id[128];
+    int has_execution_id;
+    int n_scopes;
+    char scopes[IAISO_MAX_SCOPES][96];
+    char metadata_json[512]; /* "{}" when absent */
+    int64_t iat, exp;
+} iaiso_consent_scope;
+
+/* Returns 1 granted, 0 not granted, -1 when requested is empty (error "requested scope must be non-empty"). */
+int iaiso_scope_granted(const char *const *granted, int n_granted, const char *requested);
+int iaiso_scope_valid(const char *scope);
+
+typedef int (*iaiso_revoked_fn)(void *ctx, const char *jti);
+
+/* Verify an HS256 token. Rejects every other alg (including "none"). now = Unix seconds.
+ * execution_id may be NULL. leeway in seconds. */
+iaiso_consent_status iaiso_consent_verify(const char *token, const uint8_t *key, size_t key_len,
+                                          const char *issuer, int64_t now, int64_t leeway,
+                                          const char *execution_id, iaiso_revoked_fn revoked, void *rctx,
+                                          iaiso_consent_scope *out, char err[IAISO_ERR_LEN]);
+/* Issue an HS256 token into out (NUL-terminated). Returns length or -1. metadata_json may be NULL. */
+int iaiso_consent_issue(const uint8_t *key, size_t key_len, const char *issuer, const char *subject,
+                        const char *const *scopes, int n_scopes, const char *execution_id,
+                        const char *metadata_json, int64_t now, int64_t ttl, const char *jti,
+                        char *out, size_t out_len);
+
+/* ------------------------------------------------------------------ policy (spec/policy) */
+
+typedef struct {
+    iaiso_config pressure;
+    double coord_escalation, coord_release, coord_notify_cooldown;
+    char aggregator[16];
+    char consent_issuer[128];
+    int has_consent_issuer;
+    double consent_default_ttl;
+    int n_required_scopes;
+    char required_scopes[IAISO_MAX_SCOPES][96];
+    int strict; /* enforcement_mode */
+} iaiso_policy;
+
+/* Validate and build a policy from JSON text. 0 ok; -1 with err naming the JSON path. */
+int iaiso_policy_load(const char *json, size_t len, iaiso_policy *out, char err[IAISO_ERR_LEN]);
+
+/* ------------------------------------------------------------------ crypto helpers */
+
+void iaiso_sha256(const void *data, size_t len, uint8_t out[32]);
+void iaiso_hmac_sha256(const uint8_t *key, size_t klen, const void *msg, size_t mlen, uint8_t out[32]);
+int iaiso_ct_equal(const uint8_t *a, const uint8_t *b, size_t n); /* constant time, 1 when equal */
+size_t iaiso_b64url_encode(const uint8_t *in, size_t n, char *out, size_t out_len);
+long iaiso_b64url_decode(const char *in, size_t n, uint8_t *out, size_t out_len);
+
+/* ------------------------------------------------------------------ Arm Layer 0 */
+
+typedef enum { IAISO_HW_MEASURED = 0, IAISO_HW_SIMULATED = 1, IAISO_HW_REPLAYED = 2, IAISO_HW_EMULATED = 3 } iaiso_hw_kind;
+
+enum {
+    IAISO_HW_CYCLES = 1u << 0, IAISO_HW_INSTRUCTIONS = 1u << 1, IAISO_HW_STALL_BACKEND = 1u << 2,
+    IAISO_HW_CONST_CYCLES = 1u << 3, IAISO_HW_MBM_BYTES = 1u << 4, IAISO_HW_TIMER = 1u << 5
+};
+
+typedef struct {
+    uint64_t ts_ns;
+    uint64_t cycles, instructions, stall_backend, const_cycles, mbm_bytes;
+    uint32_t valid_mask;
+    uint8_t kind; /* iaiso_hw_kind */
+} iaiso_hw_snapshot;
+
+typedef struct iaiso_hw_provider {
+    const char *name;
+    iaiso_hw_kind kind;
+    int (*read)(struct iaiso_hw_provider *p, iaiso_hw_snapshot *s); /* 0 ok */
+    void (*close)(struct iaiso_hw_provider *p);
+    void *state;
+} iaiso_hw_provider;
+
+/* Work-unit weights for the physical channel: W = cycles/1e6*c_cyc + stall/1e6*c_stall + mbm_bytes/1e6*c_bw.
+ * Defaults are placeholders (design ARM-R07: unmet evidence, calibrate on real traces). */
+typedef struct { double c_cycles, c_stall, c_bw; } iaiso_hw_weights;
+void iaiso_hw_weights_default(iaiso_hw_weights *w);
+
+/* Delta between two snapshots, modulo 2^64; a counter not valid in both contributes 0. */
+uint64_t iaiso_hw_delta(const iaiso_hw_snapshot *a, const iaiso_hw_snapshot *b, uint32_t which);
+uint64_t iaiso_hw_work_units(const iaiso_hw_snapshot *a, const iaiso_hw_snapshot *b, const iaiso_hw_weights *w);
+
+/* Providers. Each returns 0 and fills p, or -1 when the source is unavailable on this system. */
+int iaiso_hw_timer_provider(iaiso_hw_provider *p);              /* CNTVCT_EL0 + CNTFRQ_EL0 (EL0-readable) */
+int iaiso_hw_perf_provider(iaiso_hw_provider *p);               /* Linux perf_event_open: cycles, instr, stalls */
+int iaiso_hw_resctrl_provider(iaiso_hw_provider *p, const char *mon_dir); /* MPAM via resctrl mbm_total_bytes */
+int iaiso_hw_sim_provider(iaiso_hw_provider *p, uint64_t seed, double cycles_per_ns); /* simulated, labelled */
+int iaiso_hw_replay_provider(iaiso_hw_provider *p, const char *trace_path);           /* replayed CSV trace */
+
+/* Physical-channel metadata (IPC, backend-stall share) for the "complexity signature" (ARM-R08: metadata only). */
+typedef struct { double ipc, stall_share, freq_ratio; int have_ipc, have_stall, have_freq; } iaiso_hw_signature;
+void iaiso_hw_signature_of(const iaiso_hw_snapshot *a, const iaiso_hw_snapshot *b, iaiso_hw_signature *s);
+
+/* ------------------------------------------------------------------ dual-channel governor */
+
+typedef void (*iaiso_actuator_fn)(void *ctx, const char *reason);
+
+typedef struct {
+    iaiso_engine logical;
+    iaiso_engine physical;
+    int physical_enabled;
+    iaiso_hw_provider *provider;
+    iaiso_hw_weights weights;
+    iaiso_hw_snapshot last;
+    int have_last;
+    iaiso_actuator_fn actuator;
+    void *actuator_ctx;
+    int locked_by_physical;
+    iaiso_hw_signature last_signature;
+} iaiso_governor;
+
+/* physical_cfg may be NULL to disable the physical channel (then the governor is exactly the spec engine). */
+int iaiso_governor_init(iaiso_governor *g, const iaiso_config *logical_cfg, const iaiso_config *physical_cfg,
+                        const char *execution_id, iaiso_hw_provider *provider, const iaiso_hw_weights *w,
+                        iaiso_clock_fn clock, void *clock_ctx, iaiso_sink_fn sink, void *sink_ctx,
+                        char err[IAISO_ERR_LEN]);
+void iaiso_governor_set_actuator(iaiso_governor *g, iaiso_actuator_fn fn, void *ctx);
+/* One step: the logical input plus a fresh hardware sample. Returns the more severe outcome. */
+iaiso_outcome iaiso_governor_step(iaiso_governor *g, const iaiso_step_input *in);
+void iaiso_governor_reset(iaiso_governor *g);
+
+/* ------------------------------------------------------------------ attestation binding (CCA) */
+
+/* challenge = SHA-256(canonical config text) || SHA-256(nonce): 64 bytes, the Linux CCA guest maximum. */
+void iaiso_attest_challenge(const char *canonical_config, size_t clen, const uint8_t *nonce, size_t nlen,
+                            uint8_t challenge[64]);
+/* Canonical text of a config + profile id (stable field order, %.17g numbers). Returns length or -1. */
+int iaiso_config_canonical(const iaiso_config *c, const char *profile_id, char *out, size_t out_len);
+/* Fetch a CCA realm token through configfs-tsm (Linux realm guests). Returns token length, or -1 when
+ * no TSM provider exists (not a realm, or not Linux). Never fabricates a token. */
+long iaiso_attest_tsm_report(const uint8_t challenge[64], uint8_t *token, size_t token_len, char err[IAISO_ERR_LEN]);
+
+/* ------------------------------------------------------------------ profiles (organisation / jurisdiction) */
+
+/* Tighten-only composition: out = base tightened by each overlay (min thresholds, max coefficients,
+ * min non-zero caps, min non-zero budget, max retention). Returns 0, or -1 if the result is invalid. */
+typedef struct { iaiso_config cfg; double retention_days; char id[IAISO_MAX_NAME]; } iaiso_profile;
+int iaiso_profile_tighten(const iaiso_profile *base, const iaiso_profile *overlay, iaiso_profile *out,
+                          char err[IAISO_ERR_LEN]);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* IAISO_ARM_H */
