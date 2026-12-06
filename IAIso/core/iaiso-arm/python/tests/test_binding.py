@@ -74,14 +74,22 @@ def test_layer0_through_binding(tmp_path):
     assert library_version()
 
 
-def _canon():
-    with Governor(logical={"escalation_threshold": 0.75}) as g:
-        return g.canonical_config("eu-ai-act-high-risk")
+class _Measured:
+    """Stands in for a Governor on real silicon (provider kind 'measured'); this machine has no measured provider."""
+    def __init__(self, g):
+        self._g, self.provider_kind, self.config = g, "measured", g.config
+
+    def canonical_config(self, profile_id=None):
+        return self._g.canonical_config(profile_id)
+
+
+def _measured():
+    return _Measured(Governor(logical={"escalation_threshold": 0.75}))
 
 
 def test_fingerprint_without_token_does_not_claim_layer0(tmp_path):
-    fp = fabric.fingerprint(node_id="01J9ZARM00000000000000000A", address="iaiso://arm-node-1@eu.fr.az1/l3:cpu/text.generate",
-                            logical={"escalation_threshold": 0.75}, provider_kind="measured", canonical_config=_canon())
+    fp = fabric.fingerprint(governor=_measured(), node_id="01J9ZARM00000000000000000A",
+                            address="iaiso://arm-node-1@eu.fr.az1/l3:cpu/text.generate")
     assert fp["iaiso"]["layer0_caps"]["hardware_attested"] is False and 0 not in fp["iaiso"]["enforced_layers"]
     p = tmp_path / "fp.json"
     p.write_text(json.dumps(fp))
@@ -93,8 +101,8 @@ def test_fingerprint_without_token_does_not_claim_layer0(tmp_path):
 
 
 def test_fingerprint_flag_alone_fails_fab_i006(tmp_path):
-    fp = fabric.fingerprint(node_id="01J9ZARM00000000000000000B", address="iaiso://arm-node-2@eu.fr.az1/l3:cpu/text.generate",
-                            logical={}, provider_kind="measured", canonical_config=_canon())
+    fp = fabric.fingerprint(governor=_measured(), node_id="01J9ZARM00000000000000000B",
+                            address="iaiso://arm-node-2@eu.fr.az1/l3:cpu/text.generate")
     fp["iaiso"]["enforced_layers"] = [0] + fp["iaiso"]["enforced_layers"]       # claim Layer 0 without a token
     p = tmp_path / "fp.json"
     p.write_text(json.dumps(fp))
@@ -105,16 +113,16 @@ def test_fingerprint_flag_alone_fails_fab_i006(tmp_path):
 
 
 def test_bound_token_sets_attested_only_for_measured():
-    canon, nonce = _canon(), b"n" * 32
-    ch = fabric.challenge(canon, nonce)
-    ok = fabric.fingerprint(node_id="x" * 26, address="iaiso://a@eu.fr.az1/l3:cpu/text.generate", logical={},
-                            provider_kind="measured", canonical_config=canon, nonce=nonce, token_challenge=ch,
-                            token_sha256="ab" * 32)
+    m, nonce = _measured(), b"n" * 32
+    ch = fabric.challenge(m.canonical_config(), nonce)
+    ok = fabric.fingerprint(governor=m, node_id="x" * 26, address="iaiso://a@eu.fr.az1/l3:cpu/text.generate",
+                            nonce=nonce, token_challenge=ch, token_sha256="ab" * 32)
     assert ok["iaiso"]["layer0_caps"]["hardware_attested"] is True and ok["iaiso"]["enforced_layers"][0] == 0
-    sim = fabric.fingerprint(node_id="x" * 26, address="iaiso://a@eu.fr.az1/l3:cpu/text.generate", logical={},
-                             provider_kind="simulated", canonical_config=canon, nonce=nonce, token_challenge=ch)
-    assert sim["iaiso"]["layer0_caps"]["hardware_attested"] is False
-    other = fabric.fingerprint(node_id="x" * 26, address="iaiso://a@eu.fr.az1/l3:cpu/text.generate", logical={},
-                               provider_kind="measured", canonical_config=canon + ";tampered", nonce=nonce,
-                               token_challenge=ch)
+    sim = Governor(physical={}, provider="simulated")
+    chs = fabric.challenge(sim.canonical_config(), nonce)
+    s = fabric.fingerprint(governor=sim, node_id="x" * 26, address="iaiso://a@eu.fr.az1/l3:cpu/text.generate",
+                           nonce=nonce, token_challenge=chs)
+    assert s["iaiso"]["layer0_caps"]["hardware_attested"] is False
+    other = fabric.fingerprint(governor=m, node_id="x" * 26, address="iaiso://a@eu.fr.az1/l3:cpu/text.generate",
+                               nonce=nonce, token_challenge=ch, profile_id="tampered")
     assert other["iaiso"]["layer0_caps"]["hardware_attested"] is False

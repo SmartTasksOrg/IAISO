@@ -1,4 +1,5 @@
-/* Policy documents: spec/policy/README.md and policy.schema.json. Unknown keys are ignored at every level;
+/* Policy documents: spec/policy/README.md and policy.schema.json, plus iaiso_config_to_json (config back to JSON
+ * for bindings and profile composition). Unknown keys are ignored at every level;
  * errors name the JSON path. SPDX-License-Identifier: Apache-2.0 */
 #include <math.h>
 #include <stdio.h>
@@ -158,4 +159,36 @@ int iaiso_policy_load(const char *text, size_t len, iaiso_policy *out, char err[
 done:
     json_free(&a);
     return rc;
+}
+
+int iaiso_config_to_json(const iaiso_config *c, char *out, size_t n) {
+    size_t p = 0;
+    int r = 0;
+    const struct { const char *k; double v; } d[] = {
+        {"escalation_threshold", c->escalation_threshold}, {"release_threshold", c->release_threshold},
+        {"dissipation_per_step", c->dissipation_per_step}, {"dissipation_per_second", c->dissipation_per_second},
+        {"token_coefficient", c->token_coefficient}, {"tool_coefficient", c->tool_coefficient},
+        {"depth_coefficient", c->depth_coefficient}, {"budget_usd", c->budget_usd}};
+    r |= jw_raw(out, n, &p, "{");
+    for (size_t i = 0; i < sizeof d / sizeof d[0]; i++) {
+        if (i) r |= jw_raw(out, n, &p, ",");
+        r |= jw_str(out, n, &p, d[i].k) | jw_raw(out, n, &p, ":") | jw_num(out, n, &p, d[i].v);
+    }
+    r |= jw_raw(out, n, &p, c->post_release_lock ? ",\"post_release_lock\":true" : ",\"post_release_lock\":false");
+    r |= jw_raw(out, n, &p, c->empty_step_dissipation ? ",\"empty_step_dissipation\":true" : ",\"empty_step_dissipation\":false");
+    r |= jw_raw(out, n, &p, ",\"max_total_tokens\":") | jw_u64(out, n, &p, c->max_total_tokens);
+    r |= jw_raw(out, n, &p, ",\"max_total_tool_calls\":") | jw_u64(out, n, &p, c->max_total_tool_calls);
+    r |= jw_raw(out, n, &p, ",\"max_total_steps\":") | jw_u64(out, n, &p, c->max_total_steps);
+    r |= jw_raw(out, n, &p, ",\"unpriced_model_usd_per_million\":");
+    r |= c->unpriced_is_set ? jw_num(out, n, &p, c->unpriced_usd_per_million) : jw_raw(out, n, &p, "null");
+    if (c->n_models) {
+        r |= jw_raw(out, n, &p, ",\"model_costs\":{");
+        for (int i = 0; i < c->n_models; i++) {
+            if (i) r |= jw_raw(out, n, &p, ",");
+            r |= jw_str(out, n, &p, c->models[i].name) | jw_raw(out, n, &p, ":") | jw_num(out, n, &p, c->models[i].usd_per_million);
+        }
+        r |= jw_raw(out, n, &p, "}");
+    }
+    r |= jw_raw(out, n, &p, "}");
+    return r ? -1 : (int)p;
 }

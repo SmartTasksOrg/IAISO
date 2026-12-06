@@ -112,16 +112,21 @@ anywhere else and never fabricates a token. Token signature verification is not 
 
 ```python
 from iaiso_arm import Governor
-g = Governor(logical={"escalation_threshold": 0.8}, physical={}, provider="auto")
+g = Governor(logical={"escalation_threshold": 0.8}, physical={}, provider="auto",
+             profiles=["profiles/eu-ai-act-high-risk.json"])   # tighten-only, id bound into attestation
 g.step(tokens=500, tool_calls=1)          # "ok" | "escalated" | "released" | "locked"
 for ev in g.to_iaiso_events():            # into any sink of the iaiso Python SDK
     sink.emit(ev)
 ```
 
+`provider="auto"` means perf. Where perf is denied it raises instead of falling back to the timer, which has no
+work counters and could never add pressure; ask for `"timer"` explicitly if that is what you want.
+
 `make test-python` runs 60 random step sequences through both the C engine and the iaiso Python reference and
 requires identical outcomes, lifecycles and pressures (within 1e-9).
 
-**Fleet.** `python/iaiso_arm/fabric.py` builds a SmartFabric node fingerprint. `layer0_caps.hardware_attested` is
+**Fleet.** `python/iaiso_arm/fabric.py` builds a SmartFabric node fingerprint from a `Governor`: provider kind,
+config and canonical text come from the governor, never from the caller. `layer0_caps.hardware_attested` is
 true, and layer 0 appears in `enforced_layers`, only when the provider is `measured` and a CCA token's challenge
 recomputes from this node's canonical config and nonce. Setting the flag by hand fails `FAB-I-006`; the tests check
 both directions with `sf-smartfabric conformance`.

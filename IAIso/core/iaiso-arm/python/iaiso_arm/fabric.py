@@ -30,9 +30,14 @@ def _template() -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def fingerprint(*, node_id: str, address: str, logical: dict, provider_kind: str, canonical_config: str,
-                nonce: bytes = b"", token_challenge: bytes | None = None, token_sha256: str = "",
-                jurisdiction: dict | None = None, timeout_ms: int = 30000) -> dict:
+def fingerprint(*, governor, node_id: str, address: str, nonce: bytes = b"", token_challenge: bytes | None = None,
+                token_sha256: str = "", profile_id: str | None = None, jurisdiction: dict | None = None,
+                timeout_ms: int = 30000) -> dict:
+    """Everything that decides attestation comes from the Governor itself (ARM-D10): its provider kind, its config
+    in force and its canonical text. Nothing the caller asserts can raise hardware_attested."""
+    logical = governor.config
+    provider_kind = governor.provider_kind
+    canonical_config = governor.canonical_config(profile_id)
     fp = copy.deepcopy(_template())
     attested = provider_kind == "measured" and token_binds(token_challenge, canonical_config, nonce)
     fp["identity"]["id"] = node_id

@@ -51,7 +51,11 @@ def _load() -> ctypes.CDLL:
                             ("iaiso_capi_provider_kind", ctypes.c_char_p, [ctypes.c_void_p]),
                             ("iaiso_capi_canonical", ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_size_t]),
                             ("iaiso_capi_free", None, [ctypes.c_void_p]),
-                            ("iaiso_capi_version", ctypes.c_char_p, [])):
+                            ("iaiso_capi_version", ctypes.c_char_p, []),
+                            ("iaiso_capi_provider_name", ctypes.c_char_p, [ctypes.c_void_p]),
+                            ("iaiso_capi_config_json", ctypes.c_int, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]),
+                            ("iaiso_capi_tighten", ctypes.c_int, [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p,
+                                                                  ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t])):
         f = getattr(lib, name)
         f.restype, f.argtypes = res, args
     return lib
@@ -78,12 +82,30 @@ def _count(name: str, v) -> int:
     return v
 
 
+def compose_profiles(logical: dict | None, profiles) -> tuple:
+    """Tighten `logical` by each profile file (JSON with 'id' and 'tighten'), in C. Returns (config dict, profile id)."""
+    cfg, ids = json.dumps(logical or {}), []
+    for p in profiles or []:
+        doc = json.loads(Path(p).read_text(encoding="utf-8"))
+        out, err = ctypes.create_string_buffer(4096), ctypes.create_string_buffer(256)
+        if _lib().iaiso_capi_tighten(cfg.encode(), json.dumps(doc.get("tighten", {})).encode(), out, len(out), err, len(err)) < 0:
+            raise IaisoArmError(f"profile {doc.get('id', p)}: {err.value.decode()}")
+        cfg = out.value.decode()
+        ids.append(str(doc["id"]))
+    return json.loads(cfg), "+".join(ids)
+
+
 class Governor:
-    """One governed execution: the logical spec engine, plus Layer 0 when `physical` is given."""
+    """One governed execution: the logical spec engine, plus Layer 0 when `physical` is given. `profiles` are
+    organisation/jurisdiction profile files applied tighten-only to `logical`; their ids enter the canonical config
+    that attestation binds."""
 
     def __init__(self, logical: dict | None = None, physical: dict | None = None, provider: str = "auto",
-                 execution_id: str = "exec", manual_clock: bool = False):
+                 execution_id: str = "exec", manual_clock: bool = False, profiles=None):
         self.events: list = []
+        self.profile_id = ""
+        if profiles:
+            logical, self.profile_id = compose_profiles(logical, profiles)
         self._cb = _EVENT_FN(self._on_event)    # keep a reference: ctypes callbacks must outlive the handle
         err = ctypes.create_string_buffer(256)
         self._h = _lib().iaiso_capi_new(json.dumps(logical or {}).encode(),
@@ -133,9 +155,21 @@ class Governor:
     def provider_kind(self) -> str:
         return _lib().iaiso_capi_provider_kind(self._h).decode()
 
-    def canonical_config(self, profile_id: str = "") -> str:
+    @property
+    def provider_name(self) -> str:
+        return _lib().iaiso_capi_provider_name(self._h).decode()
+
+    @property
+    def config(self) -> dict:
         buf = ctypes.create_string_buffer(4096)
-        n = _lib().iaiso_capi_canonical(self._h, profile_id.encode(), buf, len(buf))
+        if _lib().iaiso_capi_config_json(self._h, buf, len(buf)) < 0:
+            raise IaisoArmError("config does not fit")
+        return json.loads(buf.value.decode())
+
+    def canonical_config(self, profile_id: str | None = None) -> str:
+        buf = ctypes.create_string_buffer(4096)
+        pid = self.profile_id if profile_id is None else profile_id
+        n = _lib().iaiso_capi_canonical(self._h, pid.encode(), buf, len(buf))
         if n < 0:
             raise IaisoArmError("canonical config does not fit")
         return buf.value.decode()

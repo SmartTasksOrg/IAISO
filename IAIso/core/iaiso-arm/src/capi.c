@@ -60,7 +60,13 @@ iaiso_handle *iaiso_capi_new(const char *logical_json, const char *physical_json
         else if (!strcmp(p, "perf")) rc = iaiso_hw_perf_provider(&h->hw);
         else if (!strcmp(p, "timer")) rc = iaiso_hw_timer_provider(&h->hw);
         else if (!strncmp(p, "resctrl:", 8)) rc = iaiso_hw_resctrl_provider(&h->hw, p + 8);
-        else if (!strcmp(p, "auto")) { rc = iaiso_hw_perf_provider(&h->hw); if (rc) rc = iaiso_hw_timer_provider(&h->hw); }
+        else if (!strcmp(p, "auto")) {
+            /* ARM-D09: auto must yield a provider with work counters. The timer alone adds no pressure, so a
+             * silent fallback to it made Layer 0 look active while it could never act. */
+            rc = iaiso_hw_perf_provider(&h->hw);
+            if (rc) { snprintf(e, sizeof e, "provider 'auto': no hardware work counter available (perf denied or absent); "
+                                            "choose 'timer', 'simulated', 'replay:<csv>' or 'resctrl:<dir>' explicitly"); goto fail; }
+        }
         if (rc) { snprintf(e, sizeof e, "hardware provider '%s' unavailable", p); goto fail; }
         h->have_hw = 1;
     }
@@ -109,3 +115,16 @@ void iaiso_capi_free(iaiso_handle *h) {
     free(h);
 }
 const char *iaiso_capi_version(void) { return IAISO_ARM_VERSION; }
+const char *iaiso_capi_provider_name(iaiso_handle *h) { return h->have_hw ? h->hw.name : "none"; }
+int iaiso_capi_config_json(iaiso_handle *h, char *out, size_t out_len) { return iaiso_config_to_json(&h->g.logical.cfg, out, out_len); }
+
+int iaiso_capi_tighten(const char *base_json, const char *overlay_json, char *out, size_t out_len, char *err, size_t err_len) {
+    char e[IAISO_ERR_LEN] = "";
+    iaiso_profile a, b, r;
+    memset(&a, 0, sizeof a); memset(&b, 0, sizeof b);
+    if (cfg_from(base_json, 0, &a.cfg, e) || cfg_from(overlay_json, 0, &b.cfg, e) || iaiso_profile_tighten(&a, &b, &r, e)) {
+        snprintf(err, err_len, "%s", e);
+        return -1;
+    }
+    return iaiso_config_to_json(&r.cfg, out, out_len);
+}

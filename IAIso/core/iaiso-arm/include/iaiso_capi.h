@@ -1,5 +1,6 @@
 /* Flat C API for FFI bindings. Outcomes: 0 ok, 1 escalated, 2 released, 3 locked.
- * Lifecycles: 0 init, 1 running, 2 escalated, 3 released, 4 locked. SPDX-License-Identifier: Apache-2.0 */
+ * Lifecycles: 0 init, 1 running, 2 escalated, 3 released, 4 locked.
+ * provider "auto" means perf; it fails (never falls back to the timer) when no work counter is available. SPDX-License-Identifier: Apache-2.0 */
 #ifndef IAISO_CAPI_H
 #define IAISO_CAPI_H
 #include <stddef.h>
@@ -30,6 +31,11 @@ const char *iaiso_capi_provider_kind(iaiso_handle *h);
 int iaiso_capi_canonical(iaiso_handle *h, const char *profile_id, char *out, size_t out_len);
 void iaiso_capi_free(iaiso_handle *h);
 const char *iaiso_capi_version(void);
+const char *iaiso_capi_provider_name(iaiso_handle *h);
+/* The logical config actually in force, as JSON. */
+int iaiso_capi_config_json(iaiso_handle *h, char *out, size_t out_len);
+/* Tighten-only composition of two PressureConfig JSON objects (each over the library defaults): result as JSON. */
+int iaiso_capi_tighten(const char *base_json, const char *overlay_json, char *out, size_t out_len, char *err, size_t err_len);
 
 #ifdef __cplusplus
 }
