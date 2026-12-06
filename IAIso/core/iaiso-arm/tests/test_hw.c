@@ -174,6 +174,18 @@ static void test_physical_channel_cools_down(void) {
     CHECK(peak > 0.5 && e.pressure < 0.1, "after 20 s idle pressure %.3f (peak %.3f): no cooling", e.pressure, peak);
 }
 
+/* ARM-D13 (found through the round 5 councils): a provider without work counters (the timer) was accepted for
+ * the physical channel, and the README's own example fell back to it. Such a channel can never add pressure. */
+static void test_governor_rejects_provider_without_work_counters(void) {
+    iaiso_hw_provider p;
+    if (iaiso_hw_timer_provider(&p) != 0) return;
+    iaiso_config c; iaiso_config_default(&c);
+    tclock k = {0}; char err[IAISO_ERR_LEN] = "";
+    static iaiso_governor g;
+    int rc = iaiso_governor_init(&g, &c, &c, "nowork", &p, NULL, tick, &k, NULL, NULL, err);
+    CHECK(rc != 0 && strstr(err, "work counter"), "timer-only provider accepted for the physical channel (rc %d, %s)", rc, err);
+}
+
 int main(int argc, char **argv) {
     const char *fx = argc > 1 ? argv[1] : "tests/fixtures";
     test_g2_disabled_is_spec_engine();
@@ -184,6 +196,7 @@ int main(int argc, char **argv) {
     test_attestation_binding();
     test_timer_kind();
     test_physical_channel_cools_down();
+    test_governor_rejects_provider_without_work_counters();
     printf("test_hw: %s (%d failure(s))\n", fails ? "FAILED" : "ok", fails);
     return fails ? 1 : 0;
 }

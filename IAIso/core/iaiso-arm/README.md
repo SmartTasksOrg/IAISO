@@ -74,7 +74,7 @@ to the sink as complete JSON objects. One engine per execution; engines are not 
 
 ```c
 iaiso_hw_provider hw;
-if (iaiso_hw_perf_provider(&hw) != 0) iaiso_hw_timer_provider(&hw);   /* perf may be denied */
+if (iaiso_hw_perf_provider(&hw) != 0) { /* perf denied: no physical channel; do not fall back to the timer */ }
 iaiso_config logical, physical;
 iaiso_config_default(&logical);
 iaiso_config_default_physical(&physical); /* cools with time; calibrate coefficients on real traces */
@@ -96,6 +96,9 @@ iaiso_outcome o = iaiso_governor_step(&g, &in);    /* the more severe of the two
 process or a cgroup is not implemented. `measured` means read from this environment's hardware interface; in a VM
 the host virtualises the PMU and can shape what the guest sees, so only attestation, not the label, is evidence
 of the platform.
+
+The timer has no work counters, so `iaiso_governor_init` refuses it for the physical channel (ARM-D13): a clock
+cannot add pressure, and accepting it would make Layer 0 look active while it does nothing.
 
 AMU counters are not offered from user space: Linux makes EL0 AMU access UNDEFINED. Every physical-channel event
 carries `channel`, `provider` and `provider_kind`. If a provider fails three reads in a row, Layer 0 locks

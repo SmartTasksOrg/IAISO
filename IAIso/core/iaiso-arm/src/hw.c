@@ -116,6 +116,7 @@ int iaiso_hw_timer_provider(iaiso_hw_provider *p) {
     p->name = "monotonic-clock";
 #endif
     p->kind = platform_kind();
+    p->work_mask = 0;          /* a clock is not work: the timer cannot drive the physical channel (ARM-D13) */
     p->read = timer_read;
     p->state = &g_timer;
     return 0;
@@ -181,6 +182,7 @@ int iaiso_hw_perf_provider(iaiso_hw_provider *p) {
     if (st->n == 0) { free(st); errno = EACCES; return -1; }   /* perf denied (perf_event_paranoid, VM, seccomp) */
     p->name = "linux-perf";
     p->kind = platform_kind();
+    for (int i = 0; i < st->n; i++) if (st->bit[i] != IAISO_HW_INSTRUCTIONS) p->work_mask |= st->bit[i];
     p->read = perf_read; p->close = perf_close; p->state = st;
     return 0;
 #else
@@ -239,6 +241,7 @@ int iaiso_hw_resctrl_provider(iaiso_hw_provider *p, const char *mon_dir) {
     closedir(d);
     p->name = "resctrl-mbm";
     p->kind = platform_kind();
+    p->work_mask = IAISO_HW_MBM_BYTES;
     p->read = resctrl_read;
     p->close = NULL;
     p->state = st;
@@ -276,7 +279,8 @@ int iaiso_hw_sim_provider(iaiso_hw_provider *p, uint64_t seed, double cycles_per
     sim_state *st = (sim_state *)calloc(1, sizeof *st);
     if (!st || !(cycles_per_ns > 0)) { free(st); return -1; }
     st->x = seed ? seed : 1; st->cpn = cycles_per_ns;
-    p->name = "simulated"; p->kind = IAISO_HW_SIMULATED; p->read = sim_read; p->close = free_state; p->state = st;
+    p->name = "simulated"; p->kind = IAISO_HW_SIMULATED;
+    p->work_mask = IAISO_HW_CYCLES | IAISO_HW_STALL_BACKEND | IAISO_HW_MBM_BYTES; p->read = sim_read; p->close = free_state; p->state = st;
     return 0;
 }
 
@@ -313,6 +317,7 @@ int iaiso_hw_replay_provider(iaiso_hw_provider *p, const char *path) {
     replay_state *st = (replay_state *)calloc(1, sizeof *st);
     if (!st) { fclose(f); return -1; }
     st->f = f;
-    p->name = "replay"; p->kind = IAISO_HW_REPLAYED; p->read = replay_read; p->close = replay_close; p->state = st;
+    p->name = "replay"; p->kind = IAISO_HW_REPLAYED;
+    p->work_mask = IAISO_HW_CYCLES | IAISO_HW_STALL_BACKEND | IAISO_HW_MBM_BYTES;   /* per-sample valid_mask still applies */ p->read = replay_read; p->close = replay_close; p->state = st;
     return 0;
 }

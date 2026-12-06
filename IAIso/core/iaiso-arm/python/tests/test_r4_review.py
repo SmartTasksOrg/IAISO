@@ -16,6 +16,8 @@ def test_d09_auto_provider_never_silently_degrades_to_timer_only():
         g = Governor(physical={}, provider="auto")
     except IaisoArmError as e:
         assert "work counter" in str(e)
+        with pytest.raises(IaisoArmError):
+            Governor(physical={}, provider="timer")   # ARM-D13: the timer cannot drive the physical channel
         return
     # auto succeeded: that is only acceptable when the provider really has work counters (perf)
     assert g.provider_name == "linux-perf", f"auto chose {getattr(g, 'provider_name', '?')} without work counters"

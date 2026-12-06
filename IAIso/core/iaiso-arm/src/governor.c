@@ -30,6 +30,10 @@ int iaiso_governor_init(iaiso_governor *g, const iaiso_config *lcfg, const iaiso
     if (iaiso_engine_init(&g->logical, lcfg, execution_id, clock, clock_ctx, sink, sink_ctx, err)) return -1;
     if (!pcfg) return 0;   /* physical channel off: exactly the spec engine */
     if (!provider || !provider->read) { snprintf(err, IAISO_ERR_LEN, "physical channel needs a hardware provider"); return -1; }
+    if (!provider->work_mask) {
+        snprintf(err, IAISO_ERR_LEN, "provider '%.40s' has no work counter (cycles, stalls or MBM): it cannot drive the physical channel", provider->name);
+        return -1;
+    }
     g->provider = provider;
     if (w) g->weights = *w; else iaiso_hw_weights_default(&g->weights);
     char pid[IAISO_MAX_NAME * 2 + 16];

@@ -1,6 +1,7 @@
 /* Flat C API for FFI bindings. Outcomes: 0 ok, 1 escalated, 2 released, 3 locked.
  * Lifecycles: 0 init, 1 running, 2 escalated, 3 released, 4 locked.
- * provider "auto" means perf; it fails (never falls back to the timer) when no work counter is available. SPDX-License-Identifier: Apache-2.0 */
+ * provider "auto" means perf; it fails (never falls back to the timer) when no work counter is available. The timer
+ * is refused for the physical channel because it has no work counters. SPDX-License-Identifier: Apache-2.0 */
 #ifndef IAISO_CAPI_H
 #define IAISO_CAPI_H
 #include <stddef.h>

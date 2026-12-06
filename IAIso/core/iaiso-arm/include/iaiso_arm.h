@@ -207,6 +207,7 @@ typedef struct {
 typedef struct iaiso_hw_provider {
     const char *name;
     iaiso_hw_kind kind;
+    uint32_t work_mask; /* counters that feed work units (cycles, stalls, MBM); 0 = cannot drive the physical channel */
     int (*read)(struct iaiso_hw_provider *p, iaiso_hw_snapshot *s); /* 0 ok */
     void (*close)(struct iaiso_hw_provider *p);
     void *state;

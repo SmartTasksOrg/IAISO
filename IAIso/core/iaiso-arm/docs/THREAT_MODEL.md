@@ -10,7 +10,7 @@ bind the governor's configuration to an attested platform; it does not make the 
 | AT2 | Counter spoofing by a host or hypervisor | Layer 0 providers | `provider_kind` labels; only attestation is evidence of the platform | a VM host shapes the guest PMU; no measured-platform proof without a verified token |
 | AT3 | Emulator readings passed off as silicon | Layer 0 | QEMU detected through MIDR implementer 0x00 and labelled `emulated`; never attested | another emulator may report a real implementer id |
 | AT4 | Provider disappears (perf revoked, trace ends) | governor | three failed reads lock Layer 0 (`provider_lost`) | an attacker who can revoke perf can force a lock (denial of service, fails closed) |
-| AT5 | Silent degradation to a provider with no work counters | binding | `auto` raises instead of falling back to the timer (ARM-D09) | an operator can still choose `timer` explicitly |
+| AT5 | Silent degradation to a provider with no work counters | binding, governor | `auto` raises instead of falling back to the timer (ARM-D09); the governor refuses any provider without work counters (ARM-D13) | none known |
 | AT6 | Fingerprint claims Layer 0 by flag | fleet | fingerprint built from the Governor; FAB-I-006 fails a hand-set claim (ARM-D10) | token signatures are not verified yet: attested means bound, not verified |
 | AT7 | Attestation replay | attestation | nonce hash in the challenge; one TSM entry per request with a generation check (ARM-D08) | verifier must keep nonces single-use (not implemented here) |
 | AT8 | JWT forgery or algorithm confusion | consent | HS256 only, `none` and every other alg rejected, constant-time MAC compare | RS256 (spec MUST) not implemented |

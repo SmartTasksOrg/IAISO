@@ -11,4 +11,5 @@ Built in a five-round governed sprint battle; every change landed as a STAPP (se
   provider loss; CCA challenge binding and configfs-tsm fetch. Round 3 fixes ARM-D06..D08.
 - Upper layers: flat C API, Python binding (differential test against the Python reference), SmartFabric fingerprint
   bound to attestation, tighten-only profiles. Round 4 fixes ARM-D09, D10, D12.
+- Round 5 fix ARM-D13: the governor refuses providers without work counters (the timer); README example corrected.
 - Hardening: libFuzzer, ASan/UBSan, TSan, micro-benchmark, threat model, quickstart.
