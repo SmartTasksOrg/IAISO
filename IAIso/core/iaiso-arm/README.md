@@ -6,8 +6,8 @@ It has two halves:
 
 1. **A conformant core**: the pressure engine (1.x and 2.0 semantics), consent tokens (HS256), audit events and
    policy validation. It runs the same spec vectors as every other port.
-2. **An Arm Layer 0**: hardware signal providers, a physical pressure channel, attestation binding and actuators.
-   This half arrives in later rounds of the sprint battle; see `docs/DESIGN.md`.
+2. **An Arm Layer 0**: hardware signal providers, a physical pressure channel (the dual-channel governor),
+   attestation binding and an actuator hook. See `docs/DESIGN.md` and the Layer 0 section below.
 
 ## Build and test
 
@@ -69,6 +69,37 @@ default: break;
 
 The engine never allocates in `iaiso_engine_step`. Events are rendered into a buffer inside the engine and passed
 to the sink as complete JSON objects. One engine per execution; engines are not thread-safe.
+
+## Layer 0: the dual-channel governor
+
+```c
+iaiso_hw_provider hw;
+if (iaiso_hw_perf_provider(&hw) != 0) iaiso_hw_timer_provider(&hw);   /* perf may be denied */
+iaiso_config logical, physical;
+iaiso_config_default(&logical);
+iaiso_config_default(&physical);        /* calibrate physical coefficients on real traces first */
+iaiso_governor g;
+iaiso_governor_init(&g, &logical, &physical, "exec-1", &hw, NULL, now, NULL, sink, NULL, err);
+iaiso_governor_set_actuator(&g, throttle, NULL);   /* called once when Layer 0 locks */
+iaiso_outcome o = iaiso_governor_step(&g, &in);    /* the more severe of the two channels */
+```
+
+| Provider | Source | Who can read it | Label |
+|---|---|---|---|
+| `arm-generic-timer` | `CNTVCT_EL0`, `CNTFRQ_EL0` | EL0 on Linux | measured; emulated under QEMU (MIDR implementer 0x00) |
+| `linux-perf` | `perf_event_open`: cycles, instructions, `STALL_BACKEND` (0x24) | EL0 when `perf_event_paranoid` allows | measured |
+| `resctrl-mbm` | MPAM memory-bandwidth monitors via resctrl `mbm_total_bytes` | when resctrl is mounted | measured |
+| `simulated` | deterministic model | anyone | simulated |
+| `replay` | recorded CSV trace | anyone | replayed |
+
+AMU counters are not offered from user space: Linux makes EL0 AMU access UNDEFINED. Every physical-channel event
+carries `channel`, `provider` and `provider_kind`. If a provider fails three reads in a row, Layer 0 locks
+(`layer0.locked`, reason `provider_lost`) instead of running blind. `tools/probe` prints what a machine offers;
+in this build environment perf and resctrl were unavailable on both x86_64 and QEMU.
+
+Attestation: `iaiso_attest_challenge` binds `SHA-256(canonical config) || SHA-256(nonce)` into a 64-byte
+challenge, and `iaiso_attest_tsm_report` asks a CCA realm's configfs-tsm interface for a token. It returns an error
+anywhere else and never fabricates a token. Token signature verification is not implemented yet.
 
 ## License
 

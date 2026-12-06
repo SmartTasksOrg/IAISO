@@ -243,6 +243,7 @@ typedef struct {
     iaiso_actuator_fn actuator;
     void *actuator_ctx;
     int locked_by_physical;
+    int provider_failures;      /* consecutive failed reads; 3 locks Layer 0 (fail closed) */
     iaiso_hw_signature last_signature;
 } iaiso_governor;
 

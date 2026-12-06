@@ -28,23 +28,33 @@ $(B)/host/conformance: tests/conformance.c $(B)/host/libiaiso_arm.a
 $(B)/host/test_core: tests/test_core.c $(B)/host/libiaiso_arm.a
 	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
 
-test: $(B)/host/conformance $(B)/host/test_core
+$(B)/host/test_hw: tests/test_hw.c $(B)/host/libiaiso_arm.a
+	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
+
+$(B)/host/probe: tools/probe.c $(B)/host/libiaiso_arm.a
+	$(CC) $(CFLAGS) $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
+
+test: $(B)/host/conformance $(B)/host/test_core $(B)/host/test_hw $(B)/host/probe
 	./$(B)/host/conformance $(SPEC) --json $(B)/host/conformance.json
 	./$(B)/host/test_core
+	./$(B)/host/test_hw tests/fixtures
+	./$(B)/host/probe
 
-$(B)/aarch64/conformance: tests/conformance.c $(CORE) $(HW) include/iaiso_arm.h
+$(B)/aarch64/%: tests/%.c $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/aarch64
-	$(CROSS)gcc $(CFLAGS) $(INC) -static tests/conformance.c $(CORE) $(HW) -lm -o $@
+	$(CROSS)gcc $(CFLAGS) -Wno-conversion $(INC) -static $< $(CORE) $(HW) -lm -o $@
 
-$(B)/aarch64/test_core: tests/test_core.c $(CORE) $(HW) include/iaiso_arm.h
+$(B)/aarch64/probe: tools/probe.c $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/aarch64
-	$(CROSS)gcc $(CFLAGS) -Wno-conversion $(INC) -static tests/test_core.c $(CORE) $(HW) -lm -o $@
+	$(CROSS)gcc $(CFLAGS) $(INC) -static $< $(CORE) $(HW) -lm -o $@
 
-aarch64: $(B)/aarch64/conformance $(B)/aarch64/test_core
+aarch64: $(B)/aarch64/conformance $(B)/aarch64/test_core $(B)/aarch64/test_hw $(B)/aarch64/probe
 
-test-qemu: $(B)/aarch64/conformance $(B)/aarch64/test_core
+test-qemu: aarch64
 	$(QEMU) -cpu max ./$(B)/aarch64/conformance $(SPEC) --json $(B)/aarch64/conformance.json
 	$(QEMU) -cpu max ./$(B)/aarch64/test_core
+	IAISO_EXPECT_EMULATED=1 $(QEMU) -cpu max ./$(B)/aarch64/test_hw tests/fixtures
+	$(QEMU) -cpu max ./$(B)/aarch64/probe
 
 # Freestanding scope in 0.1.x: crypto.c only (ARM-D05). The engine needs snprintf/strtod, i.e. newlib/picolibc;
 # the second loop records that honestly instead of claiming it.
@@ -64,6 +74,9 @@ sanitize:
 	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
 	  tests/test_core.c $(CORE) $(HW) -lm -o $(B)/san/test_core
 	./$(B)/san/test_core
+	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
+	  tests/test_hw.c $(CORE) $(HW) -lm -o $(B)/san/test_hw
+	./$(B)/san/test_hw tests/fixtures
 
 clean:
 	rm -rf $(B)

@@ -100,7 +100,7 @@ static void test_json_rejections(void) {
         CHECK(json_parse(&a, bad[i], strlen(bad[i]), pe, sizeof pe) == NULL, "accepted bad JSON #%zu", i);
         json_free(&a);
     }
-    char deep[300]; memset(deep, '[', 200); memset(deep + 200, ']', 0); deep[200] = 0;
+    char deep[300]; memset(deep, '[', 200); deep[200] = 0;
     jarena a = {0}; char pe[64];
     CHECK(json_parse(&a, deep, 200, pe, sizeof pe) == NULL, "accepted 200-deep nesting");
     json_free(&a);
