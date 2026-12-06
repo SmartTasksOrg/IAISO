@@ -63,6 +63,10 @@ typedef struct {
 /* 2.0 defaults (the library default) and 1.x semantics (empty steps dissipate, unpriced models are free). */
 void iaiso_config_default(iaiso_config *c);
 void iaiso_config_default_v1(iaiso_config *c);
+/* Defaults for the physical channel (ARM-D06): idle samples dissipate and pressure decays with wall time
+ * (dissipation_per_second 0.05, i.e. full scale in 20 s). Coefficients are placeholders (ARM-R07). */
+#define IAISO_HAVE_PHYSICAL_DEFAULTS 1
+void iaiso_config_default_physical(iaiso_config *c);
 /* 0 when valid; otherwise -1 and err holds a message naming the offending field. */
 int iaiso_config_validate(const iaiso_config *c, char err[IAISO_ERR_LEN]);
 

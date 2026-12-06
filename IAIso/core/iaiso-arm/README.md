@@ -77,7 +77,7 @@ iaiso_hw_provider hw;
 if (iaiso_hw_perf_provider(&hw) != 0) iaiso_hw_timer_provider(&hw);   /* perf may be denied */
 iaiso_config logical, physical;
 iaiso_config_default(&logical);
-iaiso_config_default(&physical);        /* calibrate physical coefficients on real traces first */
+iaiso_config_default_physical(&physical); /* cools with time; calibrate coefficients on real traces */
 iaiso_governor g;
 iaiso_governor_init(&g, &logical, &physical, "exec-1", &hw, NULL, now, NULL, sink, NULL, err);
 iaiso_governor_set_actuator(&g, throttle, NULL);   /* called once when Layer 0 locks */
@@ -91,6 +91,11 @@ iaiso_outcome o = iaiso_governor_step(&g, &in);    /* the more severe of the two
 | `resctrl-mbm` | MPAM memory-bandwidth monitors via resctrl `mbm_total_bytes` | when resctrl is mounted | measured |
 | `simulated` | deterministic model | anyone | simulated |
 | `replay` | recorded CSV trace | anyone | replayed |
+
+`linux-perf` counts the calling thread and the threads it starts afterwards (`inherit`); measuring another
+process or a cgroup is not implemented. `measured` means read from this environment's hardware interface; in a VM
+the host virtualises the PMU and can shape what the guest sees, so only attestation, not the label, is evidence
+of the platform.
 
 AMU counters are not offered from user space: Linux makes EL0 AMU access UNDEFINED. Every physical-channel event
 carries `channel`, `provider` and `provider_kind`. If a provider fails three reads in a row, Layer 0 locks

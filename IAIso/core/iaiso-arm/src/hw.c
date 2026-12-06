@@ -174,6 +174,7 @@ int iaiso_hw_perf_provider(iaiso_hw_provider *p) {
         memset(&a, 0, sizeof a);
         a.size = sizeof a; a.type = ev[i].type; a.config = ev[i].config;
         a.exclude_kernel = 1; a.exclude_hv = 1;
+        a.inherit = 1;   /* ARM-D07: count threads the agent starts after this point, not only the caller */
         int fd = perf_open(&a);
         if (fd >= 0) { st->fd[st->n] = fd; st->bit[st->n] = ev[i].bit; st->n++; }
     }

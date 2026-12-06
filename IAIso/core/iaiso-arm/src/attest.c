@@ -2,6 +2,7 @@
  * challenge. iaiso-arm never fabricates a token: without a TSM provider the call fails.
  * SPDX-License-Identifier: Apache-2.0 */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "iaiso_arm.h"
@@ -37,26 +38,47 @@ int iaiso_config_canonical(const iaiso_config *c, const char *profile_id, char *
     return n;
 }
 
+#if defined(__linux__)
+static long read_generation(const char *dir) {
+    char f[320], b[32];
+    snprintf(f, sizeof f, "%s/generation", dir);
+    int fd = open(f, O_RDONLY);
+    if (fd < 0) return -1;
+    ssize_t n = read(fd, b, sizeof b - 1);
+    close(fd);
+    if (n <= 0) return -1;
+    b[n] = 0;
+    return strtol(b, NULL, 10);
+}
+#endif
+
 long iaiso_attest_tsm_report(const uint8_t challenge[64], uint8_t *token, size_t token_len, char err[IAISO_ERR_LEN]) {
 #if defined(__linux__)
     static const char *base = "/sys/kernel/config/tsm/report";
+    static unsigned long seq;
     char dir[256], f[320];
-    snprintf(dir, sizeof dir, "%s/iaiso-%ld", base, (long)getpid());
-    if (mkdir(dir, 0700) != 0 && errno != EEXIST) {
+    struct stat sb;
+    if (stat(base, &sb) != 0) {
         snprintf(err, IAISO_ERR_LEN, "no configfs-tsm report interface (%s): not a CCA realm guest or no TSM driver", base);
         return -1;
     }
-    long rc = -1;
+    /* ARM-D08: one entry per request. 0.1.x reused "iaiso-<pid>" and accepted EEXIST, so two threads could
+     * interleave inblob writes and return a token bound to the other thread's challenge. */
+    snprintf(dir, sizeof dir, "%s/iaiso-%ld-%lu", base, (long)getpid(), __atomic_add_fetch(&seq, 1, __ATOMIC_SEQ_CST));
+    if (mkdir(dir, 0700) != 0) { snprintf(err, IAISO_ERR_LEN, "cannot create report entry (errno %d)", errno); return -1; }
+    long rc = -1, gen0 = -1;
     snprintf(f, sizeof f, "%s/inblob", dir);
     int fd = open(f, O_WRONLY);
     if (fd < 0 || write(fd, challenge, 64) != 64) { snprintf(err, IAISO_ERR_LEN, "cannot write inblob"); if (fd >= 0) close(fd); goto out; }
     close(fd);
+    gen0 = read_generation(dir);
     snprintf(f, sizeof f, "%s/outblob", dir);
     fd = open(f, O_RDONLY);
     if (fd < 0) { snprintf(err, IAISO_ERR_LEN, "cannot read outblob"); goto out; }
     ssize_t n = read(fd, token, token_len);
     close(fd);
     if (n <= 0) { snprintf(err, IAISO_ERR_LEN, "empty attestation token"); goto out; }
+    if (gen0 < 0 || read_generation(dir) != gen0) { snprintf(err, IAISO_ERR_LEN, "report entry changed while reading (generation)"); goto out; }
     rc = (long)n;
 out:
     rmdir(dir);

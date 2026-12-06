@@ -154,6 +154,26 @@ static void test_timer_kind(void) {
 #endif
 }
 
+/* ARM-D06: with 2.0 defaults the physical channel never dissipated while idle (empty steps do not dissipate
+ * and dissipation_per_second is 0), so one burst kept Layer 0 escalated forever. Heat leaves with time. */
+static void test_physical_channel_cools_down(void) {
+    iaiso_config pc;
+#ifdef IAISO_HAVE_PHYSICAL_DEFAULTS
+    iaiso_config_default_physical(&pc);
+#else
+    iaiso_config_default(&pc);
+    CHECK(0, "iaiso_config_default_physical() missing: physical channel has no time-based dissipation");
+#endif
+    tclock k = {0}; char err[IAISO_ERR_LEN];
+    static iaiso_engine e;
+    iaiso_engine_init(&e, &pc, "cool", tick, &k, NULL, NULL, err);
+    iaiso_step_input burst = {(uint64_t)(0.8 / pc.token_coefficient * 1000.0), 0, 0, NULL, NULL}, idle = {0, 0, 0, NULL, NULL};
+    iaiso_engine_step(&e, &burst);
+    double peak = e.pressure;
+    for (int i = 0; i < 200; i++) iaiso_engine_step(&e, &idle);   /* 20 s of idle samples at 0.1 s */
+    CHECK(peak > 0.5 && e.pressure < 0.1, "after 20 s idle pressure %.3f (peak %.3f): no cooling", e.pressure, peak);
+}
+
 int main(int argc, char **argv) {
     const char *fx = argc > 1 ? argv[1] : "tests/fixtures";
     test_g2_disabled_is_spec_engine();
@@ -163,6 +183,7 @@ int main(int argc, char **argv) {
     test_provider_loss_fails_closed(fx);
     test_attestation_binding();
     test_timer_kind();
+    test_physical_channel_cools_down();
     printf("test_hw: %s (%d failure(s))\n", fails ? "FAILED" : "ok", fails);
     return fails ? 1 : 0;
 }

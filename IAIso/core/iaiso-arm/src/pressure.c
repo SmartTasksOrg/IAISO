@@ -38,6 +38,16 @@ static int bad(char err[IAISO_ERR_LEN], const char *msg) {
     return -1;
 }
 
+void iaiso_config_default_physical(iaiso_config *c) {
+    iaiso_config_default(c);
+    c->empty_step_dissipation = 1;       /* an idle sample is evidence of no work: let it cool */
+    c->dissipation_per_step = 0.005;
+    c->dissipation_per_second = 0.05;
+    c->token_coefficient = 0.01;         /* per 1000 work units (W) */
+    c->tool_coefficient = 0.0;
+    c->depth_coefficient = 0.0;
+}
+
 int iaiso_config_validate(const iaiso_config *c, char err[IAISO_ERR_LEN]) {
     const struct { const char *n; double v; } f[] = {
         {"escalation_threshold", c->escalation_threshold}, {"release_threshold", c->release_threshold},
