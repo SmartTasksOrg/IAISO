@@ -26,6 +26,8 @@ extern "C" {
 #define IAISO_MAX_MODELS 16
 #define IAISO_MAX_NAME 64
 #define IAISO_ERR_LEN 160
+/* Event tags longer than this are truncated on a UTF-8 boundary and flagged "tag_truncated":true (ARM-D01). */
+#define IAISO_MAX_TAG 200
 
 /* ------------------------------------------------------------------ pressure (spec/pressure) */
 
@@ -101,12 +103,13 @@ typedef struct {
     double last_step_at;
     double spend_usd;
     uint64_t total_tokens, total_tool_calls, total_steps;
-    char buf[1024]; /* event rendering buffer: no allocation on the hot path */
+    char buf[2048]; /* event rendering buffer: no allocation on the hot path (tag capped, see IAISO_MAX_TAG) */
 } iaiso_engine;
 
 int iaiso_engine_init(iaiso_engine *e, const iaiso_config *cfg, const char *execution_id,
                       iaiso_clock_fn clock, void *clock_ctx, iaiso_sink_fn sink, void *sink_ctx,
                       char err[IAISO_ERR_LEN]);
+/* Event timestamps default to Unix wall time (CLOCK_REALTIME) in hosted builds; freestanding builds must set one. */
 void iaiso_engine_set_timestamp_clock(iaiso_engine *e, iaiso_clock_fn ts, void *ctx);
 iaiso_outcome iaiso_engine_step(iaiso_engine *e, const iaiso_step_input *in);
 void iaiso_engine_reset(iaiso_engine *e);
@@ -140,6 +143,9 @@ int iaiso_scope_granted(const char *const *granted, int n_granted, const char *r
 int iaiso_scope_valid(const char *scope);
 
 typedef int (*iaiso_revoked_fn)(void *ctx, const char *jti);
+
+/* iaiso_consent_verify keeps all state on the caller's stack and may be called from several threads (ARM-D04). */
+#define IAISO_CONSENT_VERIFY_REENTRANT 1
 
 /* Verify an HS256 token. Rejects every other alg (including "none"). now = Unix seconds.
  * execution_id may be NULL. leeway in seconds. */

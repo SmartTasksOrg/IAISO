@@ -66,7 +66,7 @@ iaiso_consent_status iaiso_consent_verify(const char *token, const uint8_t *key,
     const char *d2 = d1 ? memchr(d1 + 1, '.', tl - (size_t)(d1 + 1 - token)) : NULL;
     if (!d1 || !d2 || memchr(d2 + 1, '.', tl - (size_t)(d2 + 1 - token)))
         return inv(err, IAISO_CONSENT_INVALID, "token must have three segments");
-    static uint8_t hdr[MAX_TOKEN], pay[MAX_TOKEN];
+    uint8_t hdr[MAX_TOKEN], pay[MAX_TOKEN];   /* on the stack: reentrant (ARM-D04; 0.1.0 used static) */
     uint8_t sig[64];
     long hl = iaiso_b64url_decode(token, (size_t)(d1 - token), hdr, sizeof hdr - 1);
     long pl = iaiso_b64url_decode(d1 + 1, (size_t)(d2 - d1 - 1), pay, sizeof pay - 1);

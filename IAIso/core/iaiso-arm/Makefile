@@ -25,30 +25,45 @@ $(B)/host/libiaiso_arm.a: $(CORE) $(HW) include/iaiso_arm.h
 $(B)/host/conformance: tests/conformance.c $(B)/host/libiaiso_arm.a
 	$(CC) $(CFLAGS) $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
 
-test: $(B)/host/conformance
+$(B)/host/test_core: tests/test_core.c $(B)/host/libiaiso_arm.a
+	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
+
+test: $(B)/host/conformance $(B)/host/test_core
 	./$(B)/host/conformance $(SPEC) --json $(B)/host/conformance.json
+	./$(B)/host/test_core
 
 $(B)/aarch64/conformance: tests/conformance.c $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/aarch64
 	$(CROSS)gcc $(CFLAGS) $(INC) -static tests/conformance.c $(CORE) $(HW) -lm -o $@
 
-aarch64: $(B)/aarch64/conformance
+$(B)/aarch64/test_core: tests/test_core.c $(CORE) $(HW) include/iaiso_arm.h
+	@mkdir -p $(B)/aarch64
+	$(CROSS)gcc $(CFLAGS) -Wno-conversion $(INC) -static tests/test_core.c $(CORE) $(HW) -lm -o $@
 
-test-qemu: $(B)/aarch64/conformance
+aarch64: $(B)/aarch64/conformance $(B)/aarch64/test_core
+
+test-qemu: $(B)/aarch64/conformance $(B)/aarch64/test_core
 	$(QEMU) -cpu max ./$(B)/aarch64/conformance $(SPEC) --json $(B)/aarch64/conformance.json
+	$(QEMU) -cpu max ./$(B)/aarch64/test_core
 
+# Freestanding scope in 0.1.x: crypto.c only (ARM-D05). The engine needs snprintf/strtod, i.e. newlib/picolibc;
+# the second loop records that honestly instead of claiming it.
 freestanding:
 	@mkdir -p $(B)/freestanding
-	@for f in src/crypto.c src/pressure.c src/json.c; do \
-	  clang --target=aarch64-none-elf -std=c99 -O2 -Wall -ffreestanding -fno-builtin -mgeneral-regs-only \
-	    -DIAISO_FREESTANDING $(INC) -c $$f -o $(B)/freestanding/$$(basename $$f .c).o || exit 1; done
-	@echo "freestanding objects built (compile check only, no libc link)"
+	clang --target=aarch64-none-elf -std=c99 -O2 -Wall -Wextra -ffreestanding -mgeneral-regs-only \
+	  -DIAISO_FREESTANDING $(INC) -c src/crypto.c -o $(B)/freestanding/crypto.o
+	@for f in src/pressure.c src/json.c src/consent.c src/policy.c; do \
+	  if clang --target=aarch64-none-elf -std=c99 -ffreestanding -DIAISO_FREESTANDING $(INC) -fsyntax-only $$f 2>/dev/null; \
+	  then echo "freestanding ok: $$f"; else echo "needs a C library (newlib/picolibc): $$f"; fi; done
 
 sanitize:
 	@mkdir -p $(B)/san
 	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
 	  tests/conformance.c $(CORE) $(HW) -lm -o $(B)/san/conformance
 	./$(B)/san/conformance $(SPEC)
+	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
+	  tests/test_core.c $(CORE) $(HW) -lm -o $(B)/san/test_core
+	./$(B)/san/test_core
 
 clean:
 	rm -rf $(B)

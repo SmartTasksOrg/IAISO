@@ -5,6 +5,9 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#ifndef IAISO_FREESTANDING
+#include <time.h>
+#endif
 
 #include "iaiso_arm.h"
 #include "json.h"
@@ -127,6 +130,27 @@ static void totals_json(const iaiso_engine *e, char *t, size_t n) {
 
 /* ------------------------------------------------------------------ engine */
 
+static double wall_clock(void *ctx) {
+    (void)ctx;
+#ifndef IAISO_FREESTANDING
+    struct timespec ts;
+    if (clock_gettime(CLOCK_REALTIME, &ts) == 0) return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+#endif
+    return 0.0;
+}
+
+static uint64_t sat_add(uint64_t a, uint64_t b) { return a > UINT64_MAX - b ? UINT64_MAX : a + b; }
+
+/* Copy at most IAISO_MAX_TAG bytes, cutting on a UTF-8 boundary. Returns 1 when truncated. */
+static int cap_tag(const char *tag, char out[IAISO_MAX_TAG + 1]) {
+    size_t n = strlen(tag);
+    if (n <= IAISO_MAX_TAG) { memcpy(out, tag, n + 1); return 0; }
+    n = IAISO_MAX_TAG;
+    while (n > 0 && ((unsigned char)tag[n] & 0xC0u) == 0x80u) n--;
+    memcpy(out, tag, n); out[n] = 0;
+    return 1;
+}
+
 int iaiso_engine_init(iaiso_engine *e, const iaiso_config *cfg, const char *execution_id, iaiso_clock_fn clock,
                       void *clock_ctx, iaiso_sink_fn sink, void *sink_ctx, char err[IAISO_ERR_LEN]) {
     if (!e || !cfg || !clock) return bad(err, "engine, config and clock are required");
@@ -135,13 +159,14 @@ int iaiso_engine_init(iaiso_engine *e, const iaiso_config *cfg, const char *exec
     e->cfg = *cfg;
     snprintf(e->execution_id, sizeof e->execution_id, "%s", execution_id ? execution_id : "");
     e->clock = clock; e->clock_ctx = clock_ctx; e->sink = sink; e->sink_ctx = sink_ctx;
+    e->ts_clock = wall_clock; e->ts_ctx = NULL;
     e->lifecycle = IAISO_LC_INIT;
     e->last_step_at = clock(clock_ctx);
     ew w; ew_begin(&w, e); ew_num(&w, "pressure", 0.0); ew_emit(&w, "engine.init");
     return 0;
 }
 
-void iaiso_engine_set_timestamp_clock(iaiso_engine *e, iaiso_clock_fn ts, void *ctx) { e->ts_clock = ts; e->ts_ctx = ctx; }
+void iaiso_engine_set_timestamp_clock(iaiso_engine *e, iaiso_clock_fn ts, void *ctx) { e->ts_clock = ts ? ts : wall_clock; e->ts_ctx = ctx; }
 
 static const char *exhausted_cap(const iaiso_engine *e) {
     if (e->cfg.max_total_tokens && e->total_tokens >= e->cfg.max_total_tokens) return "tokens";
@@ -202,15 +227,20 @@ iaiso_outcome iaiso_engine_step(iaiso_engine *e, const iaiso_step_input *in) {
     e->last_step_at = now;
     e->lifecycle = IAISO_LC_RUNNING;
     e->spend_usd += price(e, in);
-    e->total_tokens += in->tokens;          /* hostile inputs are bounded by 2^53 at decode time */
-    e->total_tool_calls += in->tool_calls;
-    e->total_steps += 1;
+    e->total_tokens = sat_add(e->total_tokens, in->tokens);     /* saturating: a cap cannot be wrapped (ARM-D02) */
+    e->total_tool_calls = sat_add(e->total_tool_calls, in->tool_calls);
+    e->total_steps = sat_add(e->total_steps, 1);
 
     ew w; ew_begin(&w, e);
     ew_u64(&w, "step", e->step); ew_num(&w, "pressure", e->pressure); ew_num(&w, "delta", delta);
     ew_num(&w, "decay", decay); ew_u64(&w, "tokens", in->tokens); ew_u64(&w, "tool_calls", in->tool_calls);
     ew_u64(&w, "depth", in->depth); ew_key(&w, "tag");
-    if (w.ok) w.ok &= jw_str(e->buf, sizeof e->buf, &w.pos, in->tag) == 0;
+    int tag_cut = 0;
+    if (w.ok) {
+        if (in->tag) { char tg[IAISO_MAX_TAG + 1]; tag_cut = cap_tag(in->tag, tg); w.ok &= jw_str(e->buf, sizeof e->buf, &w.pos, tg) == 0; }
+        else w.ok &= jw_raw(e->buf, sizeof e->buf, &w.pos, "null") == 0;
+    }
+    if (tag_cut) ew_raw(&w, "tag_truncated", "true");
     if (e->cfg.n_models > 0) ew_num(&w, "spend_usd", e->spend_usd);
     ew_emit(&w, "engine.step");
 

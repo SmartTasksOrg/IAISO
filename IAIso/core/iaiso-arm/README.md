@@ -35,6 +35,16 @@ What the vectors do not prove:
 - **RS256 is not implemented.** `spec/consent/README.md` section 1 makes RS256 a MUST. iaiso-arm verifies HS256
   only and rejects every other `alg`, including `none`. It passes all consent vectors because they are HS256.
 - **QEMU is not silicon.** The aarch64 column is emulated execution of real aarch64 code.
+- **Freestanding scope.** Only `src/crypto.c` builds with `-ffreestanding` and no C library (`make freestanding`).
+  The engine, JSON and policy code need `snprintf`/`strtod`, so firmware and RTOS targets need newlib or picolibc.
+  That combination has not been built yet.
+
+## Behaviour that differs from the Python reference
+
+- Event tags longer than 200 bytes are cut on a UTF-8 boundary and the event carries `"tag_truncated": true`.
+  The engine renders events into a fixed buffer and must not drop the audit fields.
+- Lifetime totals saturate at 2^64-1 instead of wrapping, so a cap cannot be bypassed.
+- Event timestamps are Unix wall time by default; conformance runs pin them to 0.
 
 ## Using the engine
 
