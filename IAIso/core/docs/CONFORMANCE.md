@@ -40,6 +40,7 @@ spec wins**. File a bug against the reference.
 | PHP | [`core/iaiso-php/`](../iaiso-php/) | Composer `iaiso/iaiso@0.4.1` | 67/67 | 1.0 |
 | Swift | [`core/iaiso-swift/`](../iaiso-swift/) | SwiftPM `iaiso-swift@0.4.1-draft` | run `swift test` | 1.0 |
 | Ruby | [`core/iaiso-ruby/`](../iaiso-ruby/) | RubyGems `iaiso@0.4.1` | 67/67 | 1.0 |
+| C99, Arm stack | [`core/iaiso-arm/`](../iaiso-arm/) | source, `iaiso-arm 0.1.0` (experimental) | 107/107 (1.x, 2.0, hostile; HS256 only, RS256 missing) | 1.1 / 2.0 |
 
 Eight of the nine ports are self-contained and were driven to 67/67 through
 compile-test-fix iteration. The Swift port was authored without an

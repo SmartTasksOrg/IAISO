@@ -95,7 +95,26 @@ sanitize:
 	  tests/test_hw.c $(CORE) $(HW) -lm -o $(B)/san/test_hw
 	./$(B)/san/test_hw tests/fixtures
 
+# Hardening (round 5): libFuzzer + ASan/UBSan on the parsers, TSan on concurrent verification, micro-benchmark
+fuzz:
+	@mkdir -p $(B)/fuzz/corpus
+	clang -g -O1 -fsanitize=fuzzer,address,undefined -D_POSIX_C_SOURCE=200809L $(INC) tests/fuzz/fuzz_json.c $(CORE) -lm -o $(B)/fuzz/fuzz_json
+	cp $(SPEC)/pressure/*.json $(SPEC)/events/vectors.json $(SPEC)/consent/vectors.json $(SPEC)/policy/vectors.json $(B)/fuzz/corpus/ 2>/dev/null || true
+	cd $(B)/fuzz && ./fuzz_json -max_total_time=$${FUZZ_SECONDS:-60} -rss_limit_mb=2048 -print_final_stats=1 corpus
+
+tsan:
+	@mkdir -p $(B)/tsan
+	clang -std=c99 -O1 -g -fsanitize=thread -D_POSIX_C_SOURCE=200809L $(INC) tests/test_threads.c $(CORE) $(HW) -lm -lpthread -o $(B)/tsan/test_threads
+	./$(B)/tsan/test_threads
+
+bench: $(B)/host/libiaiso_arm.a
+	$(CC) $(CFLAGS) $(INC) tools/bench.c $(B)/host/libiaiso_arm.a -lm -o $(B)/host/bench && ./$(B)/host/bench
+
+bench-qemu:
+	@mkdir -p $(B)/aarch64
+	$(CROSS)gcc $(CFLAGS) $(INC) -static tools/bench.c $(CORE) $(HW) -lm -o $(B)/aarch64/bench && $(QEMU) -cpu max ./$(B)/aarch64/bench
+
 clean:
 	rm -rf $(B)
 
-.PHONY: all test test-python aarch64 test-qemu freestanding sanitize clean
+.PHONY: all test test-python fuzz tsan bench bench-qemu aarch64 test-qemu freestanding sanitize clean

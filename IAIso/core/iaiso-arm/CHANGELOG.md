@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0 (experimental)
+
+Built in a five-round governed sprint battle; every change landed as a STAPP (see the proof-of-work package).
+
+- Core: pressure engine (1.x and 2.0), consent HS256, events, policy; 107/107 spec vectors on x86_64 and aarch64
+  (QEMU). Round 2 fixes ARM-D01..D05 (tag cap, saturating totals, wall-clock timestamps, reentrant verify,
+  freestanding scope).
+- Layer 0: timer, perf, resctrl, simulated and replay providers with labels; dual-channel governor; fail-closed
+  provider loss; CCA challenge binding and configfs-tsm fetch. Round 3 fixes ARM-D06..D08.
+- Upper layers: flat C API, Python binding (differential test against the Python reference), SmartFabric fingerprint
+  bound to attestation, tighten-only profiles. Round 4 fixes ARM-D09, D10, D12.
+- Hardening: libFuzzer, ASan/UBSan, TSan, micro-benchmark, threat model, quickstart.
