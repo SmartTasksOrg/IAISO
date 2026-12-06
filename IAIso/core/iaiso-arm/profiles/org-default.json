@@ -1,0 +1,12 @@
+{
+ "id": "org-default",
+ "kind": "organisation",
+ "disclaimer": "Example organisation baseline.",
+ "evidence_status": "example",
+ "retention_days": 90,
+ "tighten": {
+  "max_total_steps": 20000,
+  "max_total_tokens": 50000000
+ },
+ "obligations": []
+}

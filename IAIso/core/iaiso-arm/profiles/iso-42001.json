@@ -1,0 +1,14 @@
+{
+ "id": "iso-42001",
+ "kind": "organisation",
+ "disclaimer": "Illustrative starting point for an operator, not legal advice. The thresholds are operator choices that make IAIso escalate earlier; they are not values any law prescribes. Have counsel confirm every reference before relying on it.",
+ "evidence_status": "Mapped from the IAIso ISO/IEC 42001 skill (atlas: iaiso_skills/iaiso-compliance-iso-42001). The standard sets no numeric thresholds: this profile only fixes retention for internal audit.",
+ "retention_days": 365,
+ "tighten": {},
+ "obligations": [
+  {
+   "ref": "Performance evaluation: monitoring, measurement, internal audit",
+   "iaiso_evidence": "pressure trajectories, escalations, calibration record, policy change history"
+  }
+ ]
+}

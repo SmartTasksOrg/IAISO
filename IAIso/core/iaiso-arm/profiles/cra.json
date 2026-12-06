@@ -1,0 +1,14 @@
+{
+ "id": "cra",
+ "kind": "jurisdiction",
+ "disclaimer": "Illustrative starting point for an operator, not legal advice. The thresholds are operator choices that make IAIso escalate earlier; they are not values any law prescribes. Have counsel confirm every reference before relying on it.",
+ "evidence_status": "DRAFT. The Cyber Resilience Act is not in the atlas corpus; the reference below is from the model's own knowledge: unmet evidence.",
+ "retention_days": 0,
+ "tighten": {},
+ "obligations": [
+  {
+   "ref": "Reporting of actively exploited vulnerabilities (early warning within 24 hours)",
+   "iaiso_evidence": "none: IAIso does not detect vulnerabilities; listed so the gap is visible"
+  }
+ ]
+}

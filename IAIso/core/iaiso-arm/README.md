@@ -106,6 +106,31 @@ Attestation: `iaiso_attest_challenge` binds `SHA-256(canonical config) || SHA-25
 challenge, and `iaiso_attest_tsm_report` asks a CCA realm's configfs-tsm interface for a token. It returns an error
 anywhere else and never fabricates a token. Token signature verification is not implemented yet.
 
+## Upper layers: binding, fleet, organisation, jurisdiction
+
+**Python.** `python/iaiso_arm` wraps the flat C API (`include/iaiso_capi.h`) with ctypes:
+
+```python
+from iaiso_arm import Governor
+g = Governor(logical={"escalation_threshold": 0.8}, physical={}, provider="auto")
+g.step(tokens=500, tool_calls=1)          # "ok" | "escalated" | "released" | "locked"
+for ev in g.to_iaiso_events():            # into any sink of the iaiso Python SDK
+    sink.emit(ev)
+```
+
+`make test-python` runs 60 random step sequences through both the C engine and the iaiso Python reference and
+requires identical outcomes, lifecycles and pressures (within 1e-9).
+
+**Fleet.** `python/iaiso_arm/fabric.py` builds a SmartFabric node fingerprint. `layer0_caps.hardware_attested` is
+true, and layer 0 appears in `enforced_layers`, only when the provider is `measured` and a CCA token's challenge
+recomputes from this node's canonical config and nonce. Setting the flag by hand fails `FAB-I-006`; the tests check
+both directions with `sf-smartfabric conformance`.
+
+**Organisation and jurisdiction.** `profiles/*.json` compose with `iaiso_profile_tighten`, which can only tighten:
+lower thresholds, higher coefficients, less dissipation, smaller caps and budgets, longer retention. A property
+test checks 2,000 random pairs. The EU AI Act and ISO/IEC 42001 profiles follow the IAIso compliance skills; the
+CRA and NIS2 profiles are drafts whose references are not in the evidence corpus. None of them is legal advice.
+
 ## License
 
 Apache-2.0, like the rest of IAIso.

@@ -12,15 +12,30 @@ QEMU    ?= qemu-aarch64-static
 CFLAGS  ?= -std=c99 -O2 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -D_POSIX_C_SOURCE=200809L
 INC      = -Iinclude
 CORE     = src/json.c src/crypto.c src/pressure.c src/consent.c src/policy.c
-HW       = $(wildcard src/hw.c src/governor.c src/attest.c src/profile.c)
+HW       = $(wildcard src/hw.c src/governor.c src/attest.c src/profile.c src/capi.c)
 B        = build
 
-all: $(B)/host/libiaiso_arm.a $(B)/host/conformance
+all: $(B)/host/libiaiso_arm.a $(B)/host/libiaiso_arm.so $(B)/host/conformance
 
 $(B)/host/libiaiso_arm.a: $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/host/obj
 	@for f in $(CORE) $(HW); do $(CC) $(CFLAGS) $(INC) -fPIC -c $$f -o $(B)/host/obj/$$(basename $$f .c).o || exit 1; done
 	ar rcs $@ $(B)/host/obj/*.o
+
+$(B)/host/libiaiso_arm.so: $(B)/host/libiaiso_arm.a
+	$(CC) -shared -o $@ $(B)/host/obj/*.o -lm
+
+$(B)/aarch64/libiaiso_arm.so: $(CORE) $(HW) include/iaiso_arm.h
+	@mkdir -p $(B)/aarch64
+	$(CROSS)gcc $(CFLAGS) $(INC) -shared -fPIC $(CORE) $(HW) -lm -o $@
+
+# Python binding + differential test against the iaiso Python reference, SmartFabric fingerprint checks
+PYTHON ?= python3
+test-python: $(B)/host/libiaiso_arm.so
+	IAISO_ARM_LIB=$(CURDIR)/$(B)/host/libiaiso_arm.so PYTHONPATH=$(CURDIR)/python $(PYTHON) -m pytest -q -p no:cacheprovider python/tests
+
+$(B)/host/test_profile: tests/test_profile.c $(B)/host/libiaiso_arm.a
+	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
 
 $(B)/host/conformance: tests/conformance.c $(B)/host/libiaiso_arm.a
 	$(CC) $(CFLAGS) $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
@@ -34,10 +49,11 @@ $(B)/host/test_hw: tests/test_hw.c $(B)/host/libiaiso_arm.a
 $(B)/host/probe: tools/probe.c $(B)/host/libiaiso_arm.a
 	$(CC) $(CFLAGS) $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
 
-test: $(B)/host/conformance $(B)/host/test_core $(B)/host/test_hw $(B)/host/probe
+test: $(B)/host/conformance $(B)/host/test_core $(B)/host/test_hw $(B)/host/test_profile $(B)/host/probe
 	./$(B)/host/conformance $(SPEC) --json $(B)/host/conformance.json
 	./$(B)/host/test_core
 	./$(B)/host/test_hw tests/fixtures
+	./$(B)/host/test_profile profiles
 	./$(B)/host/probe
 
 $(B)/aarch64/%: tests/%.c $(CORE) $(HW) include/iaiso_arm.h
@@ -48,12 +64,13 @@ $(B)/aarch64/probe: tools/probe.c $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/aarch64
 	$(CROSS)gcc $(CFLAGS) $(INC) -static $< $(CORE) $(HW) -lm -o $@
 
-aarch64: $(B)/aarch64/conformance $(B)/aarch64/test_core $(B)/aarch64/test_hw $(B)/aarch64/probe
+aarch64: $(B)/aarch64/conformance $(B)/aarch64/test_core $(B)/aarch64/test_hw $(B)/aarch64/test_profile $(B)/aarch64/probe
 
 test-qemu: aarch64
 	$(QEMU) -cpu max ./$(B)/aarch64/conformance $(SPEC) --json $(B)/aarch64/conformance.json
 	$(QEMU) -cpu max ./$(B)/aarch64/test_core
 	IAISO_EXPECT_EMULATED=1 $(QEMU) -cpu max ./$(B)/aarch64/test_hw tests/fixtures
+	$(QEMU) -cpu max ./$(B)/aarch64/test_profile profiles
 	$(QEMU) -cpu max ./$(B)/aarch64/probe
 
 # Freestanding scope in 0.1.x: crypto.c only (ARM-D05). The engine needs snprintf/strtod, i.e. newlib/picolibc;
@@ -81,4 +98,4 @@ sanitize:
 clean:
 	rm -rf $(B)
 
-.PHONY: all test aarch64 test-qemu freestanding sanitize clean
+.PHONY: all test test-python aarch64 test-qemu freestanding sanitize clean
