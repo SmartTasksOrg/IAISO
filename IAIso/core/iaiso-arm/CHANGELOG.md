@@ -5,6 +5,10 @@
 - Evidence: operator-run validation on Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76, 64-bit Raspberry Pi OS):
   107/107 spec vectors natively, all test gates pass, `linux-perf` read as `measured`. Report kept as received with
   a review (`evidence/silicon/2026-12-07-raspberry-pi/`); release gates and README updated. No code change.
+- Evidence: per-board results, logs, bench output, package versions and the runner added. Arm benchmarks recorded.
+- Fix ARM-D14 (found from the Pi logs): `iaiso_profile_tighten` cut the composed profile id at 30 bytes per side and
+  dropped profile names; it now names every profile whole or refuses. `test_profile` sorts the profile files so the
+  order no longer depends on the filesystem. `test_hw` prints the timer's kind by name.
 
 ## 0.1.0 (experimental)
 

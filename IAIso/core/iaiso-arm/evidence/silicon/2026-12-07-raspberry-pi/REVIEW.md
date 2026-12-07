@@ -29,17 +29,49 @@ reviewer: the reviewer has no access to the boards.
 2. §6 says sanitizers and fuzzing are deferred to round 5. Round 5 ran them on the x86_64 build machine
    (see `docs/RELEASE_GATES.md`). What this pass did not do is run them on Arm silicon.
 
-## Not yet in evidence
+## Raw evidence (added in STAPP-IAISO-ARM-PI-FIXES)
 
-- The per-host `results/<host>.json` files, run logs, `make bench` output and `run-on-pi.sh` are not in the repo.
-  Until they are, the figures above are the operator's report, checked for consistency, not re-verifiable data.
-- Versions of the PyPI packages used on the boards (`iaiso`, `sf-smartfabric`, `pytest`) are not recorded; the
-  build's differential test used `iaiso` 0.4.1.
-- Which tree the boards built is stated by zip checksum only. The expected source tree is
-  `58a62ed1acb600240ad1deb8276a628f7f2e1ebc` (arm-port at STAPP-IAISO-ARM-VERIFY-FIXES).
-- Whether `python/tests/test_r4_review.py` ran with perf available (it is the test where the Python `Governor`
-  picks `linux-perf` through `provider="auto"`) is not stated. If it did, the governor drove the physical channel
-  from real counters; if not, only the probe read them.
+`proof/<host>/` holds each board's `results/<host>.json`, run log, `make bench` output and `pip show` output, and
+`run-on-pi.sh` is the operator's runner, all as received (zip SHA-256
+`cb7469139d9436da0d37a61a203d77a2eeaf80d981e48f35fd3968d358b3d87e`). Checked against them:
+
+- Every board: 107/107, all seven gates pass, `perf_event_paranoid` 1, `linux-perf` `valid_mask` 39 and
+  `arm-generic-timer` `valid_mask` 40, both `measured`; resctrl unavailable.
+- `iaiso` 0.4.1 and `sf-smartfabric` 0.5.1 on all three boards (Python 3.13), the same versions the build used.
+- `run-on-pi.sh` runs the whole `python/tests` folder: 74 passed on each board, the same 74 as the build.
+- The source tree the boards built is identified by the release zip checksum only; the runner does not record a
+  git tree hash or a hash of its bundled `spec/` folder.
+
+### Benchmarks (`make bench`, two runs per board: run log and `make-bench.txt`)
+
+| Board | Core | engine step | governor step | HS256 verify |
+|---|---|---|---|---|
+| Pi 5 (`pi5`) | Cortex-A76 | 2.51–2.52 µs | 5.22–5.29 µs | 5.98–5.99 µs |
+| Pi 4 (`pi4`) | Cortex-A72 | 5.27–5.44 µs | 10.74–10.75 µs | 12.50–12.59 µs |
+| Pi 3 (`pi3`) | Cortex-A53 | 11.87–13.53 µs | 24.92–27.77 µs | 23.95–26.61 µs |
+
+These are the first real Arm performance figures for the port. They order as the cores do (A76 < A72 < A53),
+unlike the probe's cycle deltas. They are latency per call, not counter data, so they do not calibrate the
+physical-channel coefficients (ARM-R07 stays open).
+
+## Defect found from these logs: ARM-D14
+
+`test_profile` printed a different composed profile id on each board, and each lost names:
+`base+cra+eu-ai-act-high-risk+n+iso-42001` (Pi 3, Pi 5) and `base+nis2+iso-42001+cra+eu-ai-+org-default` (Pi 4).
+`iaiso_profile_tighten` built the id with `"%.30s+%.30s"`, cutting each side at 30 bytes, and the test composed
+the profiles in `readdir` order, which differs between filesystems. The x86_64 build log showed the same symptom
+(`...+nis2++iso-42001`) and the reviewer missed it. Thresholds were unaffected (min/max composition is order-free);
+the record of which profiles applied was wrong for C callers. The Python binding builds the id itself and was not
+affected. Fix: the composed id names every profile whole or the composition is refused with a reason; the test
+sorts the files and checks every id is present. Fail-before output is in the proof-of-work package.
+
+## Still open
+
+- Whether `test_r4_review.py::test_d09` took its perf branch on the boards: the test passes whether `auto` picks
+  `linux-perf` or refuses, and the logs do not say which. One line on a board settles it:
+  `python3 -c "from iaiso_arm import Governor; print(Governor(physical={}, provider='auto').provider_name)"`.
+- The composed id buffer is 64 bytes; the five shipped profiles use 54. A sixth long profile id is now refused
+  rather than truncated; raising the limit changes the C ABI and is left for a release.
 
 ## What changes in the release gates
 

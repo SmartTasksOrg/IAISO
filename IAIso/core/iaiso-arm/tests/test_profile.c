@@ -38,6 +38,14 @@ static int no_looser(const iaiso_config *r, const iaiso_config *x) {
 }
 
 static double U(void) { return (double)rand() / RAND_MAX; }
+static int cmp_name(const void *x, const void *y) { return strcmp((const char *)x, (const char *)y); }
+/* seg is one whole '+'-separated part of id */
+static int has_segment(const char *id, const char *seg) {
+    size_t n = strlen(seg);
+    for (const char *p = id; (p = strstr(p, seg)) != NULL; p++)
+        if ((p == id || p[-1] == '+') && (p[n] == '+' || p[n] == 0)) return 1;
+    return 0;
+}
 
 int main(int argc, char **argv) {
     const char *dir = argc > 1 ? argv[1] : "profiles";
@@ -45,20 +53,37 @@ int main(int argc, char **argv) {
     CHECK(d != NULL, "no profiles dir %s", dir);
     int n = 0;
     iaiso_profile acc; memset(&acc, 0, sizeof acc); iaiso_config_default(&acc.cfg); snprintf(acc.id, sizeof acc.id, "base");
+    /* ARM-D14: readdir order differs between filesystems (the three Pis composed in three orders); sort the names */
+    char names[32][256]; int nn = 0;
     struct dirent *e;
-    while (d && (e = readdir(d))) {
-        if (!strstr(e->d_name, ".json")) continue;
-        char p[600]; snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+    while (d && (e = readdir(d)) && nn < 32)
+        if (strstr(e->d_name, ".json")) snprintf(names[nn++], sizeof names[0], "%s", e->d_name);
+    if (d) closedir(d);
+    qsort(names, (size_t)nn, sizeof names[0], cmp_name);
+    char ids[32][IAISO_MAX_NAME];
+    for (int k = 0; k < nn; k++) {
+        char p[8704]; snprintf(p, sizeof p, "%s/%s", dir, names[k]);
         iaiso_profile pr;
-        CHECK(load_profile(p, &pr) == 0, "profile %s does not load", e->d_name);
+        CHECK(load_profile(p, &pr) == 0, "profile %s does not load", names[k]);
         iaiso_profile out; char err[IAISO_ERR_LEN];
-        CHECK(iaiso_profile_tighten(&acc, &pr, &out, err) == 0, "tighten with %s: %s", e->d_name, err);
-        CHECK(no_looser(&out.cfg, &acc.cfg) && no_looser(&out.cfg, &pr.cfg), "%s loosened something", e->d_name);
+        CHECK(iaiso_profile_tighten(&acc, &pr, &out, err) == 0, "tighten with %s: %s", names[k], err);
+        CHECK(no_looser(&out.cfg, &acc.cfg) && no_looser(&out.cfg, &pr.cfg), "%s loosened something", names[k]);
+        snprintf(ids[n], sizeof ids[0], "%s", pr.id);
         acc = out; n++;
     }
-    if (d) closedir(d);
     CHECK(n >= 4, "expected at least 4 profiles, found %d", n);
     printf("all profiles composed: id=%s escalation=%.2f retention_days=%.0f\n", acc.id, acc.cfg.escalation_threshold, acc.retention_days);
+    /* ARM-D14: the composed id names every profile whole; it was cut at 30 bytes and dropped names */
+    for (int k = 0; k < n; k++)
+        CHECK(has_segment(acc.id, ids[k]), "composed id '%s' lost profile '%s'", acc.id, ids[k]);
+    {
+        iaiso_profile a, b, r; char err[IAISO_ERR_LEN] = "";
+        memset(&a, 0, sizeof a); memset(&b, 0, sizeof b);
+        iaiso_config_default(&a.cfg); iaiso_config_default(&b.cfg);
+        memset(a.id, 'a', 40); memset(b.id, 'b', 40);
+        CHECK(iaiso_profile_tighten(&a, &b, &r, err) != 0, "a composed id longer than the buffer was truncated, not refused");
+        CHECK(strstr(err, "profile id") != NULL, "refusal does not say why: '%s'", err);
+    }
     srand(42);
     for (int i = 0; i < 2000; i++) {
         iaiso_profile a, b, r; char err[IAISO_ERR_LEN];

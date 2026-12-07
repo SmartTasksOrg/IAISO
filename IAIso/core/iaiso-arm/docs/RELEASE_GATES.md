@@ -12,7 +12,7 @@ run has shown.
 | G3 labels | `test_hw` G3, `test_binding` | every physical event labelled; QEMU labelled `emulated` |
 | G4 counter edges | `test_hw` G4 | wrap, missing counter and zero elapsed covered |
 | G5 JWT | `test_core`, fuzz | `none`, tampered signatures, keys under 256 bits, `alg` with an embedded NUL and out-of-range leeway rejected; constant-time compare |
-| G6 tighten-only | `test_profile` | 2,000 random pairs, no loosening |
+| G6 tighten-only | `test_profile` | 2,000 random pairs, no loosening; composed id names every profile or is refused (ARM-D14, found from the Pi logs) |
 | G7 fingerprint | `test_binding` | validates; hand-set Layer 0 fails FAB-I-006 |
 | G8 no simulated measurement | `probe`, labels | perf/resctrl unavailable on the build machine and reported as such; on the three Pis `linux-perf` and `arm-generic-timer` read `measured` with live cycle counts and resctrl reported unavailable |
 | Differential vs Python reference | `make test-python` | 60/60 sequences identical within 1e-9 |
@@ -20,14 +20,15 @@ run has shown.
 | Fuzzing | `make fuzz` | parsers only: 2,921,078 runs in 180 s and 2,390,127 runs in 120 s; after the verifier fixes the target also signs each input so the claims path behind the MAC is fuzzed: 1,048,589 runs in 240 s. No crash or sanitizer report. Minutes, not days |
 | Concurrency | `make tsan` | 16,000 concurrent verifications, no race reported |
 | Performance | `make bench` | one x86_64 build machine, three runs: engine step 1.27 to 1.47 µs, governor step 2.65 to 2.91 µs, HS256 verify 2.79 to 3.61 µs (the independent verifier measured the upper values). Machine-specific, not a promise |
+| Performance, Arm silicon | `make bench` on Raspberry Pi, two runs each | engine step: Pi 5 (A76) 2.51–2.52 µs, Pi 4 (A72) 5.27–5.44 µs, Pi 3 (A53) 11.87–13.53 µs; governor step 5.22–5.29 / 10.74–10.75 / 24.92–27.77 µs; HS256 verify 5.98–5.99 / 12.50–12.59 / 23.95–26.61 µs. Board-specific, not a promise |
 | Performance (QEMU) | `make bench-qemu` | emulator speed, not an Arm core: not a performance claim |
 
 ## Not proven
 
 - Server-class Arm silicon: no Neoverse, Graviton, Axion or Grace run exists. The Raspberry Pi runs (Cortex-A53,
-  A72, A76) are operator-reported; their per-host results and logs are not in the repo yet.
-- perf counters were read live on the Pis by `probe`; a governor run driven by them and `inherit` across agent
-  threads are not shown in the evidence. resctrl/MPAM monitors: no run (the Pi cores have no MPAM).
+  A72, A76) are operator runs; per-host results, logs and the runner are in `evidence/silicon/2026-12-07-raspberry-pi/`.
+- perf counters were read live on the Pis by `probe`; whether the governor's `auto` provider chose them there is
+  not recorded, and `inherit` across agent threads is not shown. resctrl/MPAM monitors: no run (the Pi cores have no MPAM).
 - Sanitizers, fuzzing and TSan on Arm silicon (they ran on x86_64 only); armv7 (32-bit) on hardware.
 - CCA: no realm guest; the configfs-tsm fetch, its generation check and token verification have never run.
 - RS256 consent (a spec MUST).

@@ -148,7 +148,7 @@ static void test_timer_kind(void) {
     iaiso_hw_snapshot a, b;
     p.read(&p, &a); for (volatile int i = 0; i < 200000; i++) { } p.read(&p, &b);
     CHECK(iaiso_hw_delta(&a, &b, IAISO_HW_TIMER) > 0, "timer did not advance");
-    printf("timer provider %s kind=%d (0 measured, 3 emulated)\n", p.name, (int)p.kind);
+    printf("timer provider %s kind=%d (%s)\n", p.name, (int)p.kind, p.kind == IAISO_HW_MEASURED ? "measured" : p.kind == IAISO_HW_EMULATED ? "emulated" : "other");
 #if defined(__aarch64__)
     if (getenv("IAISO_EXPECT_EMULATED")) CHECK(p.kind == IAISO_HW_EMULATED, "QEMU run not labelled emulated");
 #endif
