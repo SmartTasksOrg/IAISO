@@ -7,13 +7,14 @@ run has shown.
 |---|---|---|
 | G1 spec vectors, x86_64 | `make test` | 107/107 |
 | G1 spec vectors, aarch64 | `make test-qemu` | 107/107 (QEMU user mode: emulated) |
+| G1 spec vectors, Arm silicon | native `make` on Raspberry Pi 3, 4 and 5 | 107/107 on Cortex-A53, A72 and A76 (operator run 2026-12-07, see `evidence/silicon/2026-12-07-raspberry-pi/`) |
 | G2 Layer 0 off equals the spec engine | `test_hw` G2 | identical event streams over 16 steps |
 | G3 labels | `test_hw` G3, `test_binding` | every physical event labelled; QEMU labelled `emulated` |
 | G4 counter edges | `test_hw` G4 | wrap, missing counter and zero elapsed covered |
 | G5 JWT | `test_core`, fuzz | `none`, tampered signatures, keys under 256 bits, `alg` with an embedded NUL and out-of-range leeway rejected; constant-time compare |
 | G6 tighten-only | `test_profile` | 2,000 random pairs, no loosening |
 | G7 fingerprint | `test_binding` | validates; hand-set Layer 0 fails FAB-I-006 |
-| G8 no simulated measurement | `probe`, labels | perf/resctrl unavailable on the build machine and reported as such |
+| G8 no simulated measurement | `probe`, labels | perf/resctrl unavailable on the build machine and reported as such; on the three Pis `linux-perf` and `arm-generic-timer` read `measured` with live cycle counts and resctrl reported unavailable |
 | Differential vs Python reference | `make test-python` | 60/60 sequences identical within 1e-9 |
 | Memory safety | `make sanitize` | ASan/UBSan clean on conformance, test_core, test_hw, test_profile |
 | Fuzzing | `make fuzz` | parsers only: 2,921,078 runs in 180 s and 2,390,127 runs in 120 s; after the verifier fixes the target also signs each input so the claims path behind the MAC is fuzzed: 1,048,589 runs in 240 s. No crash or sanitizer report. Minutes, not days |
@@ -23,8 +24,11 @@ run has shown.
 
 ## Not proven
 
-- Any reading from real Arm silicon: no Neoverse, Graviton, Axion, Grace or Raspberry Pi run exists.
-- perf counters (`inherit`), resctrl/MPAM monitors: unavailable on the build machine.
+- Server-class Arm silicon: no Neoverse, Graviton, Axion or Grace run exists. The Raspberry Pi runs (Cortex-A53,
+  A72, A76) are operator-reported; their per-host results and logs are not in the repo yet.
+- perf counters were read live on the Pis by `probe`; a governor run driven by them and `inherit` across agent
+  threads are not shown in the evidence. resctrl/MPAM monitors: no run (the Pi cores have no MPAM).
+- Sanitizers, fuzzing and TSan on Arm silicon (they ran on x86_64 only); armv7 (32-bit) on hardware.
 - CCA: no realm guest; the configfs-tsm fetch, its generation check and token verification have never run.
 - RS256 consent (a spec MUST).
 - Calibration of the physical coefficients (ARM-R07) and the value of the complexity signature (ARM-R08).

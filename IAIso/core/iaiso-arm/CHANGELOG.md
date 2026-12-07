@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Evidence: operator-run validation on Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76, 64-bit Raspberry Pi OS):
+  107/107 spec vectors natively, all test gates pass, `linux-perf` read as `measured`. Report kept as received with
+  a review (`evidence/silicon/2026-12-07-raspberry-pi/`); release gates and README updated. No code change.
+
 ## 0.1.0 (experimental)
 
 Built in a five-round governed sprint battle; every change landed as a STAPP (see the proof-of-work package).

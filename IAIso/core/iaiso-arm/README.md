@@ -105,7 +105,9 @@ cannot add pressure, and accepting it would make Layer 0 look active while it do
 AMU counters are not offered from user space: Linux makes EL0 AMU access UNDEFINED. Every physical-channel event
 carries `channel`, `provider` and `provider_kind`. If a provider fails three reads in a row, Layer 0 locks
 (`layer0.locked`, reason `provider_lost`) instead of running blind. `tools/probe` prints what a machine offers;
-in this build environment perf and resctrl were unavailable on both x86_64 and QEMU.
+in this build environment perf and resctrl were unavailable on both x86_64 and QEMU. On Raspberry Pi 3, 4 and 5
+(Cortex-A53, A72, A76) the operator's run read `linux-perf` and `arm-generic-timer` as `measured` with live cycle
+counts (`evidence/silicon/2026-12-07-raspberry-pi/`).
 
 Attestation: `iaiso_attest_challenge` binds `SHA-256(canonical config) || SHA-256(nonce)` into a 64-byte
 challenge, and `iaiso_attest_tsm_report` asks a CCA realm's configfs-tsm interface for a token. It returns an error
