@@ -11,7 +11,7 @@
 >
 > IAIso v5.0 is a **preview**. Here is what that means precisely, so nothing below is mistaken for a live deployment:
 >
-> - **The `core/` SDKs are real, tested code.** The Python SDK is published on PyPI; the other eight language SDKs build and pass their test suites from source in this repository. Claims in `core/` are backed by tests and a machine-checkable spec.
+> - **The `core/` SDKs are real, tested code.** The Python SDK is published on PyPI; the other eight language SDKs build and pass their test suites from source in this repository. An experimental C99 port for the Arm stack, `core/iaiso-arm`, passes the same spec vectors on x86_64, on aarch64 under QEMU, and natively on Raspberry Pi 3, 4 and 5 (see [Arm support](#arm-support-experimental)). Claims in `core/` are backed by tests and a machine-checkable spec.
 > - **The platform integrations, industry solution packs, and SDK code snippets below are reference designs.** They show how IAIso *can* be wired into Shopify, Salesforce, WordPress, the cloud providers, and the orchestrators — the code is written against each platform's real extension points — but IAIso is **not installed on, endorsed by, or running in production on any of these platforms or on the thousands of sites that use them.** Packages like `@iaiso/shopify` are not published to any registry.
 > - **"Market share", "reach", and "adoption" figures describe the *platforms themselves*** (why each is a worthwhile integration target), **not IAIso's deployment or install base.** IAIso's install base is early.
 > - **Some features described historically here are not implemented.** "Back-propagation magnification" is a *design concept*, not shipping behavior — the reference engine has no magnification step and the `enable_backprop` flag is a no-op kept for compatibility (the SDK warns if you set it). Any benchmark percentages in older copy were illustrative and have been withdrawn.
@@ -107,6 +107,28 @@ IAIso v5.0 contains SDK source and integration designs for the world's most-used
 | **Ruby** | `iaiso-ruby` | from source: `IAIso/core/iaiso-ruby` | source only, not published |
 | **Rust** | `iaiso-rs` | from source: `IAIso/core/iaiso-rust` | source only, not published |
 | **Swift** | `IAIsoCore` | from source: `IAIso/core/iaiso-swift` | source only, not published |
+| **C99 (Arm stack)** | `iaiso-arm` (C library + `iaiso_arm` Python binding) | from source: `IAIso/core/iaiso-arm` (`make`) | source only, not published; experimental `0.1.0` |
+
+### Arm support (experimental)
+
+[`IAIso/core/iaiso-arm`](IAIso/core/iaiso-arm/) is IAIso for the Arm stack, in C99: the conformant core (pressure 1.x
+and 2.0, consent tokens, audit events, policy) plus an Arm **Layer 0**. Layer 0 reads hardware counters (the PMU through
+Linux `perf`, the generic timer, MPAM bandwidth monitors through `resctrl`) into a second, physical pressure channel,
+labels every reading `measured`, `simulated`, `replayed` or `emulated`, locks the agent when the counters disappear,
+and binds the governor's configuration and jurisdiction profiles into a CCA attestation challenge.
+
+| Where it has run | Result |
+|---|---|
+| x86_64 (build machine) | 107/107 spec vectors · ASan/UBSan, TSan and fuzzing clean · 74 Python tests incl. a differential against the `iaiso` reference |
+| aarch64 under QEMU | 107/107 (emulated, not silicon) |
+| Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76) | 107/107 natively; `perf` cycles, instructions and backend stalls read as `measured` |
+| GitHub native Arm runner | set up to run on every pull request (`arm-port` job in `.github/workflows/ci.yml`); first results pending |
+
+Measured on a Raspberry Pi 5, one governed step costs about 5 µs (pressure engine 2.5 µs).
+**Not yet shown:** server-class Neoverse silicon, MPAM, CCA attestation, RS256 consent tokens, calibrated physical
+coefficients, and enforcement on real hardware. Each gate and its evidence is listed in
+[`RELEASE_GATES.md`](IAIso/core/iaiso-arm/docs/RELEASE_GATES.md); the board runs are in
+[`evidence/silicon/`](IAIso/core/iaiso-arm/evidence/silicon/2026-12-07-raspberry-pi/).
 
 ### E-Commerce & CMS Platforms
 
@@ -850,6 +872,7 @@ python scripts/export-audit-trail.py --format soc2 --output audit.json
 
 ### 🧪 Advanced Topics
 - [Layer 0 Hardware Enforcement](/IAIso/docs/spec/02-framework-layers.md#layer-0-hardware-level-edges)
+- [Layer 0 on Arm: the `iaiso-arm` port](/IAIso/core/iaiso-arm/README.md)
 - [Stress Testing & Red Teams](/IAIso/docs/spec/11-stress-testing.md)
 - [Custom Solution Pack Development](/IAIso/docs/solution-packs/custom.md)
 - [Formal Pressure Models](/IAIso/docs/appendices/A_formal_models.md)
@@ -1136,7 +1159,7 @@ IAIso powers safety systems at:
 ✓ **24/7 incident response support**  
 ✓ **Compliance audit assistance** (SOC 2, FedRAMP, GDPR, HIPAA)  
 ✓ **Multi-region deployment** with geo-distribution  
-✓ **Hardware integration** (Intel, AMD, NVIDIA, ARM Layer 0 enforcement)  
+✓ **Hardware integration**: Arm Layer 0 signal providers in [`core/iaiso-arm`](IAIso/core/iaiso-arm/) (experimental; hardware counters measured on Raspberry Pi, enforcement on server silicon not yet shown); Intel, AMD and NVIDIA are design targets with no implementation yet  
 ✓ **Platform-specific optimization** (Shopify, Salesforce, AWS, etc.)  
 ✓ **White-label SDK customization**  
 ✓ **Dedicated security review** of custom integrations  
@@ -1356,6 +1379,7 @@ We actively seek contributions for:
 | Go SDK | ✅ Stable | Dec 30, 2025 | Cloud Native |
 | PHP SDK | ✅ Stable | Dec 30, 2025 | WordPress, Drupal |
 | Swift SDK | 🟡 Draft | Dec 30, 2025 | iOS / macOS / Linux |
+| Arm port (`iaiso-arm`, C99) | 🟡 Experimental `0.1.0` | Dec 7, 2026 | Linux on aarch64 and x86_64 |
 | Skills Catalogue (139) | ✅ Production | May 6, 2026 | LLM-agnostic |
 | Persona Library (16) | ✅ Production | May 6, 2026 | LLM-agnostic |
 | Agent Compositions (8) | ✅ Production | May 6, 2026 | LLM-agnostic |
@@ -1422,6 +1446,7 @@ IAIso v5.0: Mechanical AI Safety for 80% of Global Platforms
 ├── 7 Containment Layers (0-6)
 ├── 5 Core Invariants (non-negotiable)
 ├── 9 Language SDKs (Python, JS, Go, Java, C#, PHP, Ruby, Rust, Swift)
+├── Arm port: iaiso-arm (C99 core + Layer 0 hardware signals, experimental)
 ├── 30+ Platform Integrations
 │   ├── E-Commerce: Shopify, Magento, WooCommerce
 │   ├── CMS: WordPress, Drupal
@@ -1462,7 +1487,8 @@ Deploy anywhere in 5 minutes.
 
 ---
 
-**Last Updated**: May 6, 2026  
+**Last Updated**: December 7, 2026  
 **Framework Version**: 5.0.0  
+**Arm port**: `iaiso-arm` 0.1.0 (experimental)  
 **Operator Runtime**: 139 skills + 16 personas + 8 agents  
-**Compatibility** (from each package manifest): Python 3.10+, Node.js 20+, .NET 8+, Java 17+, Go 1.22+, PHP 8.2+, Swift 5.9+, Rust 1.88+, Ruby 3.2+
+**Compatibility** (from each package manifest): Python 3.10+, Node.js 20+, .NET 8+, Java 17+, Go 1.22+, PHP 8.2+, Swift 5.9+, Rust 1.88+, Ruby 3.2+, C99 (`iaiso-arm`: GCC or Clang on Linux)

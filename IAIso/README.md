@@ -627,6 +627,7 @@ the original 67; that is not a failure, it is a port that has not adopted
 | C# / .NET | [`core/iaiso-csharp/`](core/iaiso-csharp/) | `IAIso.Core` *(unpublished)* | 4,467 | 1.0 | not re-run in this build | ❌ | Stable — unverified |
 | Swift | [`core/iaiso-swift/`](core/iaiso-swift/) | SwiftPM `0.4.1-draft` *(unpublished)* | 4,458 | 1.0 | never run | ❌ | Draft |
 | Ruby | [`core/iaiso-ruby/`](core/iaiso-ruby/) | gem `0.4.1` *(unpublished)* | — | 1.0 | not re-run in this build | ❌ | Unverified |
+| C99, Arm stack | [`core/iaiso-arm/`](core/iaiso-arm/) | `iaiso-arm 0.1.0` *(source, unpublished)* | 2,231 | 1.1 / 2.0 | **107/107 verified** (the 72 of spec 1.1, 13 of spec 2.0, 22 hostile) on x86_64, aarch64 QEMU and Raspberry Pi 3/4/5 | ✅ | Experimental |
 
 **How to read this table.**
 
