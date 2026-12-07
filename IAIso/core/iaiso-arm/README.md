@@ -19,6 +19,44 @@ make sanitize     # ASan + UBSan build and run
 
 Requirements: a C99 compiler; for `test-qemu`, `aarch64-linux-gnu-gcc` and `qemu-aarch64-static`.
 
+To run every gate the way CI does, on any Linux machine (an Arm server, a Raspberry Pi, a laptop):
+
+```bash
+bash tools/ci_run.sh host out/      # native: all gates, probe, auto-provider check, bench
+bash tools/ci_run.sh qemu out/      # aarch64 under QEMU (emulated)
+```
+
+It writes `out/results.json`, `run.log`, `probe.json`, `bench.json` and `summary.md`, and exits 1 if a gate fails.
+
+## Continuous integration
+
+[![ci](https://github.com/SmartTasksOrg/IAISO/actions/workflows/ci.yml/badge.svg)](https://github.com/SmartTasksOrg/IAISO/actions/workflows/ci.yml)
+
+The `arm-port` job in `.github/workflows/ci.yml` runs `tools/ci_run.sh` on every pull request and every push to
+`main`, three ways:
+
+| Job | Runner | What it shows |
+|---|---|---|
+| x86_64 | `ubuntu-24.04` | conformance, unit tests, Python differential, ASan/UBSan, TSan, 60 s of fuzzing |
+| aarch64 under QEMU | `ubuntu-24.04` | the aarch64 build passes the same vectors; labelled emulated |
+| aarch64 native | `ubuntu-24.04-arm` | the same gates as x86_64 on real Arm cores, plus what the probe can read there |
+
+GitHub's Arm runners are virtual machines. A `measured` perf reading on them comes from the host's virtualised PMU:
+real Arm cores, but shaped by the hypervisor, as the Layer 0 section says.
+
+**How CI results become evidence in the repo.** CI never commits. Each job keeps its results as a run artifact
+(`iaiso-arm-ci-<job>`, 90 days) and shows a summary on the run page, so every pull request carries its own evidence
+while it is reviewed. To make a run part of the permanent record (for a release, or the first native Arm run),
+download it and add it under `evidence/ci/<date>-run<id>/` through a STAPP, the same way the Raspberry Pi runs were
+added:
+
+```bash
+gh run download <run-id> --repo SmartTasksOrg/IAISO --pattern 'iaiso-arm-ci-*' --dir evidence-in/
+```
+
+Committing from CI would need a write token in the workflow and would bypass review and the protected `main`
+branch; keeping the step deliberate keeps every evidence change reviewable.
+
 ## Conformance
 
 | Section | Vectors | x86_64 | aarch64 (QEMU user mode) |

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- CI: `tools/ci_run.sh` runs every gate (conformance, unit tests, Python differential, ASan/UBSan, TSan, fuzzing)
+  plus the probe, the `provider="auto"` check and the benchmark, and writes `results.json` and a run summary. The
+  new `arm-port` job in `.github/workflows/ci.yml` runs it on x86_64, aarch64 under QEMU and a native GitHub Arm
+  runner, keeping the results as a 90-day artifact. CI never commits; results enter `evidence/` through a STAPP.
 - Evidence: operator-run validation on Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76, 64-bit Raspberry Pi OS):
   107/107 spec vectors natively, all test gates pass, `linux-perf` read as `measured`. Report kept as received with
   a review (`evidence/silicon/2026-12-07-raspberry-pi/`); release gates and README updated. No code change.

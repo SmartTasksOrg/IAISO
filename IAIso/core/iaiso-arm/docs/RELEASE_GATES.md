@@ -23,6 +23,13 @@ run has shown.
 | Performance, Arm silicon | `make bench` on Raspberry Pi, two runs each | engine step: Pi 5 (A76) 2.51–2.52 µs, Pi 4 (A72) 5.27–5.44 µs, Pi 3 (A53) 11.87–13.53 µs; governor step 5.22–5.29 / 10.74–10.75 / 24.92–27.77 µs; HS256 verify 5.98–5.99 / 12.50–12.59 / 23.95–26.61 µs. Board-specific, not a promise |
 | Performance (QEMU) | `make bench-qemu` | emulator speed, not an Arm core: not a performance claim |
 
+## Continuous gates
+
+From this change on, `.github/workflows/ci.yml` (job `arm-port`) runs these gates on every pull request on x86_64,
+aarch64 under QEMU and a native GitHub Arm runner (`tools/ci_run.sh`). A row above changes only when a run's
+artifact is added to `evidence/` through a STAPP; until the first native-runner run is added, its results are on
+the run page only.
+
 ## Not proven
 
 - Server-class Arm silicon: no Neoverse, Graviton, Axion or Grace run exists. The Raspberry Pi runs (Cortex-A53,
