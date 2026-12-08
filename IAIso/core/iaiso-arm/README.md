@@ -1,0 +1,186 @@
+# iaiso-arm
+
+IAIso for the Arm stack, in C99. Status: **0.1.0, experimental.**
+
+It has two halves:
+
+1. **A conformant core**: the pressure engine (1.x and 2.0 semantics), consent tokens (HS256), audit events and
+   policy validation. It runs the same spec vectors as every other port.
+2. **An Arm Layer 0**: hardware signal providers, a physical pressure channel (the dual-channel governor),
+   attestation binding and an actuator hook. See `docs/DESIGN.md` and the Layer 0 section below.
+
+## Build and test
+
+```bash
+make test         # host build + every conformance vector
+make test-qemu    # aarch64 static build, run under qemu-aarch64 (emulated, not silicon)
+make sanitize     # ASan + UBSan build and run
+```
+
+Requirements: a C99 compiler; for `test-qemu`, `aarch64-linux-gnu-gcc` and `qemu-aarch64-static`.
+
+To run every gate the way CI does, on any Linux machine (an Arm server, a Raspberry Pi, a laptop):
+
+```bash
+bash tools/ci_run.sh host out/      # native: all gates, probe, auto-provider check, bench
+bash tools/ci_run.sh qemu out/      # aarch64 under QEMU (emulated)
+```
+
+It writes `out/results.json`, `run.log`, `probe.json`, `bench.json` and `summary.md`, and exits 1 if a gate fails.
+
+## Continuous integration
+
+[![ci](https://github.com/SmartTasksOrg/IAISO/actions/workflows/ci.yml/badge.svg)](https://github.com/SmartTasksOrg/IAISO/actions/workflows/ci.yml)
+
+The `arm-port` job in `.github/workflows/ci.yml` runs `tools/ci_run.sh` on every pull request and every push to
+`main`, three ways:
+
+| Job | Runner | What it shows |
+|---|---|---|
+| x86_64 | `ubuntu-24.04` | conformance, unit tests, Python differential, ASan/UBSan, TSan, 60 s of fuzzing |
+| aarch64 under QEMU | `ubuntu-24.04` | the aarch64 build passes the same vectors; labelled emulated |
+| aarch64 native | `ubuntu-24.04-arm` | the same gates as x86_64 on real Arm cores, plus what the probe can read there |
+
+GitHub's Arm runners are virtual machines. A `measured` perf reading on them comes from the host's virtualised PMU:
+real Arm cores, but shaped by the hypervisor, as the Layer 0 section says.
+
+**How CI results become evidence in the repo.** CI never commits. Each job keeps its results as a run artifact
+(`iaiso-arm-ci-<job>`, 90 days) and shows a summary on the run page, so every pull request carries its own evidence
+while it is reviewed. To make a run part of the permanent record (for a release, or the first native Arm run),
+download it and add it under `evidence/ci/<date>-run<id>/` through a STAPP, the same way the Raspberry Pi runs were
+added:
+
+```bash
+gh run download <run-id> --repo SmartTasksOrg/IAISO --pattern 'iaiso-arm-ci-*' --dir evidence-in/
+```
+
+Committing from CI would need a write token in the workflow and would bypass review and the protected `main`
+branch; keeping the step deliberate keeps every evidence change reviewable.
+
+## Conformance
+
+| Section | Vectors | x86_64 | aarch64 (QEMU user mode) |
+|---|---|---|---|
+| pressure (`vectors.json`, 1.x semantics) | 20 | 20 | 20 |
+| pressure-v2 (`vectors-2.json`, 2.0 semantics) | 13 | 13 | 13 |
+| hostile (`hostile.json`) | 22 | 22 | 22 |
+| events | 7 | 7 | 7 |
+| consent | 23 | 23 | 23 |
+| policy | 22 | 22 | 22 |
+
+What the vectors do not prove:
+
+- **HS256 keys must be at least 32 bytes** (the spec's 256-bit rule): shorter keys are refused by issue and verify.
+  `iaiso_consent_generate_secret()` is the spec's `generate_hs256_secret()` equivalent.
+- **RS256 is not implemented.** `spec/consent/README.md` section 1 makes RS256 a MUST. iaiso-arm verifies HS256
+  only and rejects every other `alg`, including `none`. It passes all consent vectors because they are HS256.
+- **QEMU is not silicon.** The aarch64 column is emulated execution of real aarch64 code.
+- **Freestanding scope.** Only `src/crypto.c` builds with `-ffreestanding` and no C library (`make freestanding`).
+  The engine, JSON and policy code need `snprintf`/`strtod`, so firmware and RTOS targets need newlib or picolibc.
+  That combination has not been built yet.
+
+## Behaviour that differs from the Python reference
+
+- Event tags longer than 200 bytes are cut on a UTF-8 boundary and the event carries `"tag_truncated": true`.
+  The engine renders events into a fixed buffer and must not drop the audit fields.
+- Lifetime totals saturate at 2^64-1 instead of wrapping, so a cap cannot be bypassed.
+- Event timestamps are Unix wall time by default; conformance runs pin them to 0.
+
+## Using the engine
+
+```c
+#include "iaiso_arm.h"
+
+static double now(void *ctx) { (void)ctx; return monotonic_seconds(); }
+static void sink(void *ctx, const iaiso_event *ev) { (void)ctx; puts(ev->data_json); }
+
+iaiso_config cfg;
+iaiso_config_default(&cfg);            /* 2.0 semantics */
+iaiso_engine e;
+char err[IAISO_ERR_LEN];
+if (iaiso_engine_init(&e, &cfg, "exec-1", now, NULL, sink, NULL, err)) { /* err names the field */ }
+iaiso_step_input in = { .tokens = 500, .tool_calls = 1 };
+switch (iaiso_engine_step(&e, &in)) {
+case IAISO_ESCALATED: /* ask a human */ break;
+case IAISO_RELEASED: case IAISO_LOCKED: /* stop */ break;
+default: break;
+}
+```
+
+The engine never allocates in `iaiso_engine_step`. Events are rendered into a buffer inside the engine and passed
+to the sink as complete JSON objects. One engine per execution; engines are not thread-safe.
+
+## Layer 0: the dual-channel governor
+
+```c
+iaiso_hw_provider hw;
+if (iaiso_hw_perf_provider(&hw) != 0) { /* perf denied: no physical channel; do not fall back to the timer */ }
+iaiso_config logical, physical;
+iaiso_config_default(&logical);
+iaiso_config_default_physical(&physical); /* cools with time; calibrate coefficients on real traces */
+iaiso_governor g;
+iaiso_governor_init(&g, &logical, &physical, "exec-1", &hw, NULL, now, NULL, sink, NULL, err);
+iaiso_governor_set_actuator(&g, throttle, NULL);   /* called once when Layer 0 locks */
+iaiso_outcome o = iaiso_governor_step(&g, &in);    /* the more severe of the two channels */
+```
+
+| Provider | Source | Who can read it | Label |
+|---|---|---|---|
+| `arm-generic-timer` | `CNTVCT_EL0`, `CNTFRQ_EL0` | EL0 on Linux | measured; emulated under QEMU (MIDR implementer 0x00) |
+| `linux-perf` | `perf_event_open`: cycles, instructions, `STALL_BACKEND` (0x24) | EL0 when `perf_event_paranoid` allows | measured |
+| `resctrl-mbm` | MPAM memory-bandwidth monitors via resctrl `mbm_total_bytes` | when resctrl is mounted | measured |
+| `simulated` | deterministic model | anyone | simulated |
+| `replay` | recorded CSV trace | anyone | replayed |
+
+`linux-perf` counts the calling thread and the threads it starts afterwards (`inherit`); measuring another
+process or a cgroup is not implemented. `measured` means read from this environment's hardware interface; in a VM
+the host virtualises the PMU and can shape what the guest sees, so only attestation, not the label, is evidence
+of the platform.
+
+The timer has no work counters, so `iaiso_governor_init` refuses it for the physical channel (ARM-D13): a clock
+cannot add pressure, and accepting it would make Layer 0 look active while it does nothing.
+
+AMU counters are not offered from user space: Linux makes EL0 AMU access UNDEFINED. Every physical-channel event
+carries `channel`, `provider` and `provider_kind`. If a provider fails three reads in a row, Layer 0 locks
+(`layer0.locked`, reason `provider_lost`) instead of running blind. `tools/probe` prints what a machine offers;
+in this build environment perf and resctrl were unavailable on both x86_64 and QEMU. On Raspberry Pi 3, 4 and 5
+(Cortex-A53, A72, A76) the operator's run read `linux-perf` and `arm-generic-timer` as `measured` with live cycle
+counts (`evidence/silicon/2026-12-07-raspberry-pi/`).
+
+Attestation: `iaiso_attest_challenge` binds `SHA-256(canonical config) || SHA-256(nonce)` into a 64-byte
+challenge, and `iaiso_attest_tsm_report` asks a CCA realm's configfs-tsm interface for a token. It returns an error
+anywhere else and never fabricates a token. Token signature verification is not implemented yet.
+
+## Upper layers: binding, fleet, organisation, jurisdiction
+
+**Python.** `python/iaiso_arm` wraps the flat C API (`include/iaiso_capi.h`) with ctypes:
+
+```python
+from iaiso_arm import Governor
+g = Governor(logical={"escalation_threshold": 0.8}, physical={}, provider="auto",
+             profiles=["profiles/eu-ai-act-high-risk.json"])   # tighten-only, id bound into attestation
+g.step(tokens=500, tool_calls=1)          # "ok" | "escalated" | "released" | "locked"
+for ev in g.to_iaiso_events():            # into any sink of the iaiso Python SDK
+    sink.emit(ev)
+```
+
+`provider="auto"` means perf. Where perf is denied it raises instead of falling back to the timer, which has no
+work counters and could never add pressure; ask for `"timer"` explicitly if that is what you want.
+
+`make test-python` runs 60 random step sequences through both the C engine and the iaiso Python reference and
+requires identical outcomes, lifecycles and pressures (within 1e-9).
+
+**Fleet.** `python/iaiso_arm/fabric.py` builds a SmartFabric node fingerprint from a `Governor`: provider kind,
+config and canonical text come from the governor, never from the caller. `layer0_caps.hardware_attested` is
+true, and layer 0 appears in `enforced_layers`, only when the provider is `measured` and a CCA token's challenge
+recomputes from this node's canonical config and nonce. Setting the flag by hand fails `FAB-I-006`; the tests check
+both directions with `sf-smartfabric conformance`.
+
+**Organisation and jurisdiction.** `profiles/*.json` compose with `iaiso_profile_tighten`, which can only tighten:
+lower thresholds, higher coefficients, less dissipation, smaller caps and budgets, longer retention. A property
+test checks 2,000 random pairs. The EU AI Act and ISO/IEC 42001 profiles follow the IAIso compliance skills; the
+CRA and NIS2 profiles are drafts whose references are not in the evidence corpus. None of them is legal advice.
+
+## License
+
+Apache-2.0, like the rest of IAIso.

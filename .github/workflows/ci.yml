@@ -1,5 +1,6 @@
-# CI: Python and Go SDK tests and the install-line check on every push to the default branch and
-# every pull request. Actions are pinned to commits (comment: tag, date read).
+# CI: Python and Go SDK tests, the iaiso-arm port (x86_64, aarch64 under QEMU, native Arm) and the install-line
+# check on every push to the default branch and every pull request. Actions are pinned to commits (comment: tag,
+# date read).
 name: ci
 
 on:
@@ -71,3 +72,54 @@ jobs:
           python-version: '3.12'
       - name: No document names a package the maintainers do not hold
         run: python scripts/check_install_lines.py
+
+  arm-port:
+    # One script runs every gate (IAIso/core/iaiso-arm/tools/ci_run.sh). Results, logs, probe and bench are kept as a
+    # run artifact for 90 days and shown on the run page; nothing is committed back from CI. Runners are pinned to
+    # 24.04 so the clang/libFuzzer packages below exist. GitHub's Arm runners are VMs: a `measured` perf reading
+    # there is the host's virtualised PMU (see the port README), which is still evidence from real Arm cores.
+    name: iaiso-arm (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: x86_64, slug: x86_64, runner: ubuntu-24.04, mode: host}
+          - {name: aarch64 under QEMU (emulated), slug: aarch64-qemu, runner: ubuntu-24.04, mode: qemu}
+          - {name: aarch64 native Arm runner, slug: aarch64-native, runner: ubuntu-24.04-arm, mode: host}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, read 2026-10-08
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, read 2026-10-08
+        with:
+          python-version: '3.12'
+      - name: Toolchain
+        run: |
+          sudo apt-get update -q
+          if [ "${{ matrix.mode }}" = qemu ]; then
+            sudo apt-get install -y -q gcc-aarch64-linux-gnu qemu-user-static
+          else
+            sudo apt-get install -y -q clang libclang-rt-18-dev
+          fi
+      - name: Python reference (this commit's iaiso-python) and test packages
+        if: matrix.mode == 'host'
+        run: |
+          # sf-smartfabric is installed only if it is the exact wheel the port was tested with
+          python -m pip download --no-deps "sf-smartfabric==0.5.1" -d "$RUNNER_TEMP/wheels"
+          echo "763cb7062e078abffc6d02b69fd90bc93a1fcbe67f5fb9330fc50d70bbf3f326  $RUNNER_TEMP/wheels/sf_smartfabric-0.5.1-py3-none-any.whl" | sha256sum -c -
+          python -m pip install ./IAIso/core/iaiso-python "$RUNNER_TEMP/wheels/sf_smartfabric-0.5.1-py3-none-any.whl" "pytest>=7.4"
+      - name: Gates
+        env:
+          FUZZ_SECONDS: '60'
+          PYTHON: python
+        run: bash IAIso/core/iaiso-arm/tools/ci_run.sh ${{ matrix.mode }} "$RUNNER_TEMP/iaiso-arm-ci"
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1, read 2026-10-08
+        with:
+          name: iaiso-arm-ci-${{ matrix.slug }}
+          path: ${{ runner.temp }}/iaiso-arm-ci
+          retention-days: 90
+          if-no-files-found: error
