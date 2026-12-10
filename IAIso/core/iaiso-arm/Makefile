@@ -12,7 +12,8 @@ QEMU    ?= qemu-aarch64-static
 CFLAGS  ?= -std=c99 -O2 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -D_POSIX_C_SOURCE=200809L
 INC      = -Iinclude
 CORE     = src/json.c src/crypto.c src/pressure.c src/consent.c src/policy.c
-HW       = $(wildcard src/hw.c src/governor.c src/attest.c src/profile.c src/capi.c)
+HW       = $(wildcard src/hw.c src/hw_energy.c src/governor.c src/attest.c src/profile.c src/capi.c)
+LDLIBS   = -lm -ldl
 B        = build
 
 all: $(B)/host/libiaiso_arm.a $(B)/host/libiaiso_arm.so $(B)/host/conformance
@@ -23,46 +24,63 @@ $(B)/host/libiaiso_arm.a: $(CORE) $(HW) include/iaiso_arm.h
 	ar rcs $@ $(B)/host/obj/*.o
 
 $(B)/host/libiaiso_arm.so: $(B)/host/libiaiso_arm.a
-	$(CC) -shared -o $@ $(B)/host/obj/*.o -lm
+	$(CC) -shared -o $@ $(B)/host/obj/*.o $(LDLIBS)
 
 $(B)/aarch64/libiaiso_arm.so: $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/aarch64
-	$(CROSS)gcc $(CFLAGS) $(INC) -shared -fPIC $(CORE) $(HW) -lm -o $@
+	$(CROSS)gcc $(CFLAGS) $(INC) -shared -fPIC $(CORE) $(HW) $(LDLIBS) -o $@
 
 # Python binding + differential test against the iaiso Python reference, SmartFabric fingerprint checks
 PYTHON ?= python3
-test-python: $(B)/host/libiaiso_arm.so
+test-python: $(B)/host/libiaiso_arm.so $(B)/host/fake_nvml.so
 	IAISO_ARM_LIB=$(CURDIR)/$(B)/host/libiaiso_arm.so PYTHONPATH=$(CURDIR)/python $(PYTHON) -m pytest -q -p no:cacheprovider python/tests
 
 $(B)/host/test_profile: tests/test_profile.c $(B)/host/libiaiso_arm.a
-	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
+	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
 
 $(B)/host/conformance: tests/conformance.c $(B)/host/libiaiso_arm.a
-	$(CC) $(CFLAGS) $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
+	$(CC) $(CFLAGS) $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
 
 $(B)/host/test_core: tests/test_core.c $(B)/host/libiaiso_arm.a
-	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
+	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
 
 $(B)/host/test_hw: tests/test_hw.c $(B)/host/libiaiso_arm.a
-	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
+	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
 
 $(B)/host/probe: tools/probe.c $(B)/host/libiaiso_arm.a
-	$(CC) $(CFLAGS) $(INC) $< $(B)/host/libiaiso_arm.a -lm -o $@
+	$(CC) $(CFLAGS) $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
 
-test: $(B)/host/conformance $(B)/host/test_core $(B)/host/test_hw $(B)/host/test_profile $(B)/host/probe
+$(B)/host/fake_nvml.so: tests/stubs/fake_nvml.c
+	@mkdir -p $(B)/host
+	$(CC) -O2 -shared -fPIC $< -o $@
+$(B)/host/fake_nvml_old.so: tests/stubs/fake_nvml.c
+	@mkdir -p $(B)/host
+	$(CC) -O2 -shared -fPIC -DNO_ENERGY $< -o $@
+$(B)/host/fake_nvml_impostor.so: tests/stubs/fake_nvml.c
+	@mkdir -p $(B)/host
+	$(CC) -O2 -shared -fPIC -DIMPOSTOR $< -o $@
+$(B)/host/test_energy: tests/test_energy.c $(B)/host/libiaiso_arm.a
+	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
+
+test: $(B)/host/conformance $(B)/host/test_core $(B)/host/test_hw $(B)/host/test_profile $(B)/host/probe $(B)/host/test_energy $(B)/host/fake_nvml.so $(B)/host/fake_nvml_old.so $(B)/host/fake_nvml_impostor.so
 	./$(B)/host/conformance $(SPEC) --json $(B)/host/conformance.json
 	./$(B)/host/test_core
 	./$(B)/host/test_hw tests/fixtures
 	./$(B)/host/test_profile profiles
 	./$(B)/host/probe
+	./$(B)/host/test_energy $(CURDIR)/$(B)/host/fake_nvml.so $(CURDIR)/$(B)/host/fake_nvml_old.so $(CURDIR)/$(B)/host/fake_nvml_impostor.so
+	@if [ "$$(id -u)" = 0 ] && command -v runuser >/dev/null && runuser -u nobody -- test -x $(CURDIR)/$(B)/host/test_energy; then \
+	  echo "test_energy again as nobody (root bypasses file modes; this covers the RAPL permission-denied path)"; \
+	  runuser -u nobody -- $(CURDIR)/$(B)/host/test_energy $(CURDIR)/$(B)/host/fake_nvml.so $(CURDIR)/$(B)/host/fake_nvml_old.so $(CURDIR)/$(B)/host/fake_nvml_impostor.so; \
+	else echo "note: RAPL permission-denied path not exercised (running as root, build dir not reachable by nobody)"; fi
 
 $(B)/aarch64/%: tests/%.c $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/aarch64
-	$(CROSS)gcc $(CFLAGS) -Wno-conversion $(INC) -static $< $(CORE) $(HW) -lm -o $@
+	$(CROSS)gcc $(CFLAGS) -Wno-conversion $(INC) -static $< $(CORE) $(HW) $(LDLIBS) -o $@
 
 $(B)/aarch64/probe: tools/probe.c $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/aarch64
-	$(CROSS)gcc $(CFLAGS) $(INC) -static $< $(CORE) $(HW) -lm -o $@
+	$(CROSS)gcc $(CFLAGS) $(INC) -static $< $(CORE) $(HW) $(LDLIBS) -o $@
 
 aarch64: $(B)/aarch64/conformance $(B)/aarch64/test_core $(B)/aarch64/test_hw $(B)/aarch64/test_profile $(B)/aarch64/probe
 
@@ -86,36 +104,44 @@ freestanding:
 sanitize:
 	@mkdir -p $(B)/san
 	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
-	  tests/conformance.c $(CORE) $(HW) -lm -o $(B)/san/conformance
+	  tests/conformance.c $(CORE) $(HW) $(LDLIBS) -o $(B)/san/conformance
 	./$(B)/san/conformance $(SPEC)
 	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
-	  tests/test_core.c $(CORE) $(HW) -lm -o $(B)/san/test_core
+	  tests/test_core.c $(CORE) $(HW) $(LDLIBS) -o $(B)/san/test_core
 	./$(B)/san/test_core
 	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
-	  tests/test_hw.c $(CORE) $(HW) -lm -o $(B)/san/test_hw
+	  tests/test_hw.c $(CORE) $(HW) $(LDLIBS) -o $(B)/san/test_hw
 	./$(B)/san/test_hw tests/fixtures
 	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
-	  tests/test_profile.c $(CORE) $(HW) -lm -o $(B)/san/test_profile
+	  tests/test_profile.c $(CORE) $(HW) $(LDLIBS) -o $(B)/san/test_profile
 	./$(B)/san/test_profile profiles
+	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
+	  tests/test_energy.c $(CORE) $(HW) $(LDLIBS) -o $(B)/san/test_energy
+	$(MAKE) -s $(B)/host/fake_nvml.so $(B)/host/fake_nvml_old.so $(B)/host/fake_nvml_impostor.so
+	./$(B)/san/test_energy $(CURDIR)/$(B)/host/fake_nvml.so $(CURDIR)/$(B)/host/fake_nvml_old.so $(CURDIR)/$(B)/host/fake_nvml_impostor.so
 
 # Hardening (round 5): libFuzzer + ASan/UBSan on the parsers, TSan on concurrent verification, micro-benchmark
 fuzz:
 	@mkdir -p $(B)/fuzz/corpus
-	clang -g -O1 -fsanitize=fuzzer,address,undefined -D_POSIX_C_SOURCE=200809L $(INC) tests/fuzz/fuzz_json.c $(CORE) -lm -o $(B)/fuzz/fuzz_json
+	clang -g -O1 -fsanitize=fuzzer,address,undefined -D_POSIX_C_SOURCE=200809L $(INC) tests/fuzz/fuzz_json.c $(CORE) $(LDLIBS) -o $(B)/fuzz/fuzz_json
 	cp $(SPEC)/pressure/*.json $(SPEC)/events/vectors.json $(SPEC)/consent/vectors.json $(SPEC)/policy/vectors.json $(B)/fuzz/corpus/ 2>/dev/null || true
 	cd $(B)/fuzz && ./fuzz_json -max_total_time=$${FUZZ_SECONDS:-60} -rss_limit_mb=2048 -print_final_stats=1 corpus
+	@mkdir -p $(B)/fuzz/corpus_replay
+	clang -g -O1 -fsanitize=fuzzer,address,undefined -D_POSIX_C_SOURCE=200809L $(INC) tests/fuzz/fuzz_replay.c $(CORE) $(HW) $(LDLIBS) -o $(B)/fuzz/fuzz_replay
+	cp tests/fixtures/*.csv $(B)/fuzz/corpus_replay/
+	cd $(B)/fuzz && ./fuzz_replay -max_total_time=$${FUZZ_SECONDS:-60} -rss_limit_mb=2048 -print_final_stats=1 corpus_replay
 
 tsan:
 	@mkdir -p $(B)/tsan
-	clang -std=c99 -O1 -g -fsanitize=thread -D_POSIX_C_SOURCE=200809L $(INC) tests/test_threads.c $(CORE) $(HW) -lm -lpthread -o $(B)/tsan/test_threads
+	clang -std=c99 -O1 -g -fsanitize=thread -D_POSIX_C_SOURCE=200809L $(INC) tests/test_threads.c $(CORE) $(HW) $(LDLIBS) -lpthread -o $(B)/tsan/test_threads
 	./$(B)/tsan/test_threads
 
 bench: $(B)/host/libiaiso_arm.a
-	$(CC) $(CFLAGS) $(INC) tools/bench.c $(B)/host/libiaiso_arm.a -lm -o $(B)/host/bench && ./$(B)/host/bench
+	$(CC) $(CFLAGS) $(INC) tools/bench.c $(B)/host/libiaiso_arm.a $(LDLIBS) -o $(B)/host/bench && ./$(B)/host/bench
 
 bench-qemu:
 	@mkdir -p $(B)/aarch64
-	$(CROSS)gcc $(CFLAGS) $(INC) -static tools/bench.c $(CORE) $(HW) -lm -o $(B)/aarch64/bench && $(QEMU) -cpu max ./$(B)/aarch64/bench
+	$(CROSS)gcc $(CFLAGS) $(INC) -static tools/bench.c $(CORE) $(HW) $(LDLIBS) -o $(B)/aarch64/bench && $(QEMU) -cpu max ./$(B)/aarch64/bench
 
 clean:
 	rm -rf $(B)

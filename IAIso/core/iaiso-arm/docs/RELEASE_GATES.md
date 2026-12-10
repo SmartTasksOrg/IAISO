@@ -1,4 +1,4 @@
-# iaiso-arm 0.1.0 release gates
+# iaiso-arm release gates (0.1.0, extended for 0.2.0)
 
 Every row is a command and its measured result from the sprint battle's proof of work. "Not proven" lists what no
 run has shown.
@@ -14,9 +14,11 @@ run has shown.
 | G5 JWT | `test_core`, fuzz | `none`, tampered signatures, keys under 256 bits, `alg` with an embedded NUL and out-of-range leeway rejected; constant-time compare |
 | G6 tighten-only | `test_profile` | 2,000 random pairs, no loosening; composed id names every profile or is refused (ARM-D14, found from the Pi logs) |
 | G7 fingerprint | `test_binding` | validates; hand-set Layer 0 fails FAB-I-006 |
+| HW1 energy providers (0.2.0) | `test_energy`, `test_energy_binding` | RAPL sum, wrap, double-count traps, backwards fail, EACCES as `nobody`; NVML stub (all/one GPU, old driver, missing driver, backwards); combo labels and work units; provider loss locks; fixtures and stubs labelled `simulated`. No real RAPL or GPU in this build |
+| HW2 strict counter parsing (0.2.0) | `test_hw` strict numbers, `make fuzz` (`fuzz_replay`) | negative, junk, space, overflow, 9-column, out-of-range valid_mask, energy-without-column and NUL traces refused (HW-D07); long comments and CRLF read; sysfs counters must be digits and one newline (HW-D04, HW-D06); fuzz_replay 844,392 runs in 120 s and 419,727 in 60 s with no finding (battle 2 round 6) |
 | G8 no simulated measurement | `probe`, labels | perf/resctrl unavailable on the build machine and reported as such; on the three Pis `linux-perf` and `arm-generic-timer` read `measured` with live cycle counts and resctrl reported unavailable |
 | Differential vs Python reference | `make test-python` | 60/60 sequences identical within 1e-9 |
-| Memory safety | `make sanitize` | ASan/UBSan clean on conformance, test_core, test_hw, test_profile |
+| Memory safety | `make sanitize` | ASan/UBSan clean on conformance, test_core, test_hw, test_profile, test_energy |
 | Fuzzing | `make fuzz` | parsers only: 2,921,078 runs in 180 s and 2,390,127 runs in 120 s; after the verifier fixes the target also signs each input so the claims path behind the MAC is fuzzed: 1,048,589 runs in 240 s. No crash or sanitizer report. Minutes, not days |
 | Concurrency | `make tsan` | 16,000 concurrent verifications, no race reported |
 | Performance | `make bench` | one x86_64 build machine, three runs: engine step 1.27 to 1.47 µs, governor step 2.65 to 2.91 µs, HS256 verify 2.79 to 3.61 µs (the independent verifier measured the upper values). Machine-specific, not a promise |

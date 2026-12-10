@@ -1,7 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (experimental)
 
+- Round 6 hardening (battle 2): HW-D04 replay traces and sysfs/resctrl counters accept only strict decimals (signs,
+  spaces, junk, overflow and extra columns were accepted, and "-1" read as 2^64-1); a comment line of any length is
+  skipped. New libFuzzer target `fuzz_replay` in `make fuzz`. HW-D05: the CRLF case is now written by the test,
+  because `.gitattributes` normalised the fixture to LF.
+- Round 7 verifier: HW-D06 replay traces refuse a valid_mask outside the 7 defined bits (it was masked) and NUL
+  bytes; sysfs and resctrl counters must be digits plus at most one newline ("123\0junk" and trailing spaces were
+  accepted); hwmon temperatures use the same strict reader. HW-D07: a 7-column line claiming energy is refused (it was
+  cleared), and the reader keeps at most 512 bytes of a line, so a comment of any length is skipped in bounded memory.
+- Round 7: REL-D01 `IAISO_ARM_VERSION` / `iaiso_capi_version()` report 0.2.0 (they still said 0.1.0 after the ABI
+  grew); `test_binding` checks it.
+- 0.2.0 Layer 0 beyond Arm (battle 2, round 2): energy counter (`IAISO_HW_ENERGY`, microjoules) and `c_energy`
+  weight in the physical work unit; providers `rapl` (powercap, wraparound, no double counting of sub-zones, MMIO
+  and psys), `nvml` (dlopen, all GPUs or one), `combo` (up to 4) and `auto+energy`; hwmon temperature as metadata
+  (`IAISO_HW_TEMP`); signature adds watts and instructions per joule; replay traces take an optional energy column;
+  the probe reports RAPL, NVML and the hottest sensor with the reason each is missing. ABI: `iaiso_hw_snapshot`,
+  `iaiso_hw_weights` and `iaiso_hw_signature` grew fields at their ends; rebuild bindings. Links with `-ldl`.
+  Tests: `test_energy` (fixture sysfs trees, stub NVML, rerun as `nobody` to cover the permission-denied path) and
+  5 binding tests.
+- Round 2 review fixes: HW-D01 an NVML library is labelled `measured` only if root-owned and not writable by others
+  (impostor-library test); HW-D02 and HW-D03 documented as threats AT16 (multiple RAPL wraps) and AT15 (host-wide
+  energy, noisy neighbour).
 - CI: `tools/ci_run.sh` runs every gate (conformance, unit tests, Python differential, ASan/UBSan, TSan, fuzzing)
   plus the probe, the `provider="auto"` check and the benchmark, and writes `results.json` and a run summary. The
   new `arm-port` job in `.github/workflows/ci.yml` runs it on x86_64, aarch64 under QEMU and a native GitHub Arm

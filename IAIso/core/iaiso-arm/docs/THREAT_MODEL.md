@@ -4,7 +4,7 @@ This extends `core/docs/THREAT_MODEL.md` (the IAIso threat model) to the Arm por
 the engine bounds a cooperating agent in its own process. Layer 0 adds evidence from below the process and a way to
 bind the governor's configuration to an attested platform; it does not make the process boundary disappear.
 
-| Id | Threat | Where | Mitigation in 0.1 | Residual |
+| Id | Threat | Where | Mitigation (0.1; AT14-AT16 from 0.2) | Residual |
 |---|---|---|---|---|
 | AT1 | Agent under-reports tokens/tool calls | logical channel | physical channel counts hardware work the agent cannot edit | a compromised process can still kill its own governor (IAIso T3) |
 | AT2 | Counter spoofing by a host or hypervisor | Layer 0 providers | `provider_kind` labels; only attestation is evidence of the platform | a VM host shapes the guest PMU; no measured-platform proof without a verified token |
@@ -19,3 +19,6 @@ bind the governor's configuration to an attested platform; it does not make the 
 | AT11 | Audit loss through oversized tags | events | tags capped on a UTF-8 boundary with `tag_truncated` (ARM-D01) | tags longer than 200 bytes are cut |
 | AT12 | Data race in shared verification | consent | reentrant verify (ARM-D04); TSan run over 16,000 concurrent verifications | TSan covers the code paths exercised, not all |
 | AT13 | Policy downgrade by an organisation or jurisdiction profile | profiles | composition only tightens (property test, 2,000 pairs) | a deployment can skip profiles altogether |
+| AT14 | Fake NVML library passed off as a measurement (`IAISO_NVML_LIB`, a path, `LD_LIBRARY_PATH`) | Layer 0 energy | a library is labelled `measured` only if the file is root-owned and not group- or world-writable (HW-D01); the test stub carries a marker symbol | root can install anything; `LD_PRELOAD` of a root-owned library is out of scope (same as AT1) |
+| AT15 | Noisy neighbour: host-wide energy (RAPL package, NVML device) drives another tenant's agent into a lock | Layer 0 energy | documented: energy providers are for dedicated hosts and GPUs (HW-D03); `perf` stays per-process; `auto+energy` adds energy only when present | on shared hosts this is a denial-of-service vector; per-process energy attribution is not available from these interfaces |
+| AT16 | Undercount by RAPL wrapping more than once between reads | Layer 0 energy | wrap correction assumes at most one wrap; documented sampling bound (HW-D02) | an agent idle for longer than one wrap period (about 15 minutes per package at 300 W) and then busy is undercounted for that step |
