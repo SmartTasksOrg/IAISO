@@ -69,7 +69,7 @@ gov.checks += [backpressure_check(vllm), backpressure_check(llama, max_waiting=4
 
 Fetch rules:
 
-- Only loopback and private LAN hosts are allowed unless `allow_public=True`.
+- Hosts must be IP addresses (loopback or private LAN) or `localhost` unless `allow_public=True`. DNS names are refused, so a name cannot be re-pointed at another host between check and fetch.
 - Credentials in the URL are refused, and redirects are not followed.
 - Requests have a 2 s timeout and a 2 MB cap, and never go through the system proxy.
 

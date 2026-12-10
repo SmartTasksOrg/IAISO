@@ -98,6 +98,49 @@ def test_counter_going_backwards_is_an_error():
         m.poll()
 
 
+# ---------------------------------------------------------------- round 3 review (GPU-D04, GPU-D05)
+def test_estimate_does_not_integrate_across_a_long_gap():
+    """GPU-D04: a power estimate across a gap (sleep, stalled loop) would be invented joules: it becomes a gap."""
+    clk = FakeClock()
+    b = SimulatedBackend(["GeForce GTX 1080 Ti"], clock=clk)
+    m = GpuMonitor(b, max_estimate_gap_s=10.0)
+    b.set_load(0, 1.0)
+    m.poll()
+    clk.advance(600.0)
+    r = m.poll()[0]
+    assert r.energy_quality == "gap" and r.delta_j == 0.0 and m.gaps == 1
+    clk.advance(1.0)
+    assert m.poll()[0].energy_quality == "estimated"
+
+
+def test_counter_is_trusted_across_a_gap():
+    clk = FakeClock()
+    b = SimulatedBackend(["Quadro RTX 8000"], clock=clk)
+    m = GpuMonitor(b, max_estimate_gap_s=10.0)
+    b.set_load(0, 1.0)
+    m.poll(); clk.advance(600.0)
+    r = m.poll()[0]
+    assert r.energy_quality == "counter" and r.delta_j == pytest.approx(260 * 600, rel=1e-3)
+
+
+class _OneBad(SimulatedBackend):
+    def sample(self, index):
+        if index == 0:
+            raise NvmlError("sample", 999, "GPU 0 lost")
+        return super().sample(index)
+
+
+def test_one_failing_gpu_does_not_starve_the_others():
+    """GPU-D05: GPU 1 keeps reporting (and stays fresh) while GPU 0, polled first, fails; the poll still raises."""
+    clk = FakeClock()
+    sig = SignalWatch(max_age_s=5.0, clock=clk)
+    m = GpuMonitor(_OneBad(["Quadro RTX 8000", "RTX A4500"], clock=clk), signals=sig)
+    with pytest.raises(NvmlError, match="GPU 0 lost"):
+        m.poll()
+    assert 1 in m.latest and 0 not in m.latest
+    assert sig.stale("gpu.1") is None and sig.stale("gpu.0") == "gpu.0"
+
+
 # ---------------------------------------------------------------- checks
 def test_thermal_check_escalates_at_limit(make_gov):
     clk = FakeClock()

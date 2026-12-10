@@ -8,7 +8,9 @@ Per-process energy is an attribution, not a measurement: a device's energy in a 
 share of SM utilisation in that window. Processes with no SM sample get no share. When no process reports
 utilisation the window's energy stays unattributed (it is never spread evenly).
 A failed poll is raised to the caller and the GPU's signal goes stale, so a SignalWatch locks governed actions until
-readings return (fail closed)."""
+readings return (fail closed). The other GPUs are still read in that poll (GPU-D05).
+An estimate is never integrated across a gap longer than max_estimate_gap_s (sleep, a stalled loop): that window is
+reported with quality "gap" and 0 J, and counted in `gaps` (GPU-D04). A real energy counter is trusted across gaps."""
 from __future__ import annotations
 
 import threading
@@ -25,7 +27,7 @@ class GpuReading:
     index: int
     uuid: str
     label: str                    # measured | simulated | replayed (the backend's)
-    energy_quality: str           # counter | estimated | none (first sample)
+    energy_quality: str           # counter | estimated | gap (estimate refused) | none (first sample)
     window_s: float
     delta_j: float
     total_j: float
@@ -36,8 +38,10 @@ class GpuReading:
 
 
 class GpuMonitor:
-    def __init__(self, backend: GpuBackend, signals: SignalWatch | None = None, signal_prefix: str = "gpu"):
+    def __init__(self, backend: GpuBackend, signals: SignalWatch | None = None, signal_prefix: str = "gpu",
+                 max_estimate_gap_s: float = 10.0):
         self.backend, self.signals, self.prefix = backend, signals, signal_prefix
+        self.max_gap, self.gaps = max_estimate_gap_s, 0
         self.devices: dict[int, GpuDevice] = {d.index: d for d in backend.devices()}
         self._last: dict[int, GpuSample] = {}
         self._total_j: dict[int, float] = {i: 0.0 for i in self.devices}
@@ -51,43 +55,58 @@ class GpuMonitor:
         return f"{self.prefix}.{index}"
 
     def poll(self) -> list[GpuReading]:
-        out = []
+        out, errors = [], []
         with self._lock:
             for i, dev in self.devices.items():
-                s = self.backend.sample(i)          # raises on failure: no touch, the signal goes stale
-                prev = self._last.get(i)
-                quality, delta = "none", 0.0
-                if prev is not None:
-                    dt = s.t - prev.t
-                    if dt < 0:
-                        raise ValueError(f"GPU {i}: sample time went backwards")
-                    if s.energy_mj is not None and prev.energy_mj is not None:
-                        if s.energy_mj < prev.energy_mj:
-                            raise ValueError(f"GPU {i}: energy counter went backwards (driver reload?)")
-                        delta, quality = (s.energy_mj - prev.energy_mj) / 1000.0, "counter"
-                    elif s.power_mw is not None and prev.power_mw is not None:
-                        delta, quality = (s.power_mw + prev.power_mw) / 2.0 / 1000.0 * dt, "estimated"
-                    else:
-                        raise ValueError(f"GPU {i}: no energy counter and no power reading")
-                    window = dt
-                else:
-                    window = 0.0
-                self._last[i] = s
-                self._total_j[i] += delta
-                attributed: dict[int, float] = {}
-                sm = {p.pid: p.sm_util for p in s.processes if p.sm_util}
-                tot = sum(sm.values())
-                if delta > 0 and tot > 0:
-                    for pid, u in sm.items():
-                        attributed[pid] = delta * u / tot
-                        self._pid_j[pid] = self._pid_j.get(pid, 0.0) + attributed[pid]
-                r = GpuReading(i, dev.uuid, self.backend.label, quality, window, delta, self._total_j[i],
-                               None if s.power_mw is None else s.power_mw / 1000.0, s.temp_c, s.util_gpu, attributed)
-                self.latest[i] = r
-                out.append(r)
-                if self.signals is not None:
-                    self.signals.touch(self.signal_name(i))
+                try:
+                    out.append(self._poll_one(i, dev))
+                except Exception as e:          # this GPU's signal is not touched and goes stale
+                    errors.append(e)
+        if errors:   # the first failure keeps its type (NvmlError, EOFError, ...); the others ride along as notes
+            first = errors[0]
+            if len(errors) > 1 and hasattr(first, "add_note"):
+                first.add_note("also failed: " + "; ".join(f"{type(e).__name__}: {e}" for e in errors[1:]))
+            raise first
         return out
+
+    def _poll_one(self, i: int, dev: GpuDevice) -> GpuReading:
+        s = self.backend.sample(i)
+        prev = self._last.get(i)
+        quality, delta = "none", 0.0
+        if prev is not None:
+            dt = s.t - prev.t
+            if dt < 0:
+                raise ValueError(f"GPU {i}: sample time went backwards")
+            if s.energy_mj is not None and prev.energy_mj is not None:
+                if s.energy_mj < prev.energy_mj:
+                    raise ValueError(f"GPU {i}: energy counter went backwards (driver reload?)")
+                delta, quality = (s.energy_mj - prev.energy_mj) / 1000.0, "counter"
+            elif s.power_mw is not None and prev.power_mw is not None:
+                if dt > self.max_gap:
+                    delta, quality = 0.0, "gap"
+                    self.gaps += 1
+                else:
+                    delta, quality = (s.power_mw + prev.power_mw) / 2.0 / 1000.0 * dt, "estimated"
+            else:
+                raise ValueError(f"GPU {i}: no energy counter and no power reading")
+            window = dt
+        else:
+            window = 0.0
+        self._last[i] = s
+        self._total_j[i] += delta
+        attributed: dict[int, float] = {}
+        sm = {p.pid: p.sm_util for p in s.processes if p.sm_util}
+        tot = sum(sm.values())
+        if delta > 0 and tot > 0:
+            for pid, u in sm.items():
+                attributed[pid] = delta * u / tot
+                self._pid_j[pid] = self._pid_j.get(pid, 0.0) + attributed[pid]
+        r = GpuReading(i, dev.uuid, self.backend.label, quality, window, delta, self._total_j[i],
+                       None if s.power_mw is None else s.power_mw / 1000.0, s.temp_c, s.util_gpu, attributed)
+        self.latest[i] = r
+        if self.signals is not None:
+            self.signals.touch(self.signal_name(i))
+        return r
 
     def total_j(self, index: int | None = None) -> float:
         with self._lock:

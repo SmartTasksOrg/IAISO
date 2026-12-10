@@ -23,6 +23,9 @@ Battle 3, round 3 (decision GPU-D01). Every change a governed STAPP.
   `backpressure_check` adds risk from the waiting queue and escalates when the KV cache is full.
 - Tests: `test_gpu.py` and `test_inference.py`. They use a C stub NVML built at test time and a real local HTTP
   server.
+- Round 3 review: GPU-D04 a power estimate is not integrated across a gap longer than `max_estimate_gap_s` (default
+  10 s); the window reports quality `gap` and 0 J. GPU-D05 one failing GPU no longer stops the others being read and
+  kept fresh; the first error is still raised. Both have tests that failed before the fix.
 - Not proven: no physical GPU, driver or model server was used. MIG, vGPU and NVML process utilisation on
   Windows (WDDM) are unvalidated until fleet results exist.
 
