@@ -9,7 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "iaiso_arm.h"
+#include <limits.h>
+
+#include "internal.h"
 
 #if defined(__linux__)
 #include <dirent.h>
@@ -18,12 +20,36 @@
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
+#elif defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
 #endif
+#include <windows.h>
+#endif
+
+/* Battle 3 (WIN-D01): one monotonic clock for every hosted platform; 0 means no clock. */
+uint64_t iaiso_mono_ns(void) {
+#if defined(_WIN32)
+    static LARGE_INTEGER f;
+    LARGE_INTEGER c;
+    if (!f.QuadPart && !QueryPerformanceFrequency(&f)) return 0;
+    if (!QueryPerformanceCounter(&c)) return 0;
+    return (uint64_t)(c.QuadPart / f.QuadPart) * 1000000000ULL +
+           (uint64_t)(c.QuadPart % f.QuadPart) * 1000000000ULL / (uint64_t)f.QuadPart;
+#elif defined(__linux__) || defined(_POSIX_TIMERS)
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts)) return 0;
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+#else
+    return 0;
+#endif
+}
 
 void iaiso_hw_weights_default(iaiso_hw_weights *w) {
     /* Placeholders (ARM-R07, unmet evidence): 1 work unit per million cycles, backend stalls weigh double,
      * 1 work unit per MB of memory traffic. Calibrate on real traces before relying on them. */
     w->c_cycles = 1.0; w->c_stall = 2.0; w->c_bw = 1.0;
+    w->c_energy = 1.0;   /* 0.2.0 placeholder (B2-R11, unmet evidence): 1 work unit per joule */
 }
 
 uint64_t iaiso_hw_delta(const iaiso_hw_snapshot *a, const iaiso_hw_snapshot *b, uint32_t which) {
@@ -35,6 +61,7 @@ uint64_t iaiso_hw_delta(const iaiso_hw_snapshot *a, const iaiso_hw_snapshot *b, 
     case IAISO_HW_CONST_CYCLES: return b->const_cycles - a->const_cycles;
     case IAISO_HW_MBM_BYTES: return b->mbm_bytes - a->mbm_bytes;
     case IAISO_HW_TIMER: return b->ts_ns - a->ts_ns;
+    case IAISO_HW_ENERGY: return b->energy_uj - a->energy_uj;
     default: return 0;
     }
 }
@@ -42,7 +69,8 @@ uint64_t iaiso_hw_delta(const iaiso_hw_snapshot *a, const iaiso_hw_snapshot *b, 
 uint64_t iaiso_hw_work_units(const iaiso_hw_snapshot *a, const iaiso_hw_snapshot *b, const iaiso_hw_weights *w) {
     double u = (double)iaiso_hw_delta(a, b, IAISO_HW_CYCLES) / 1e6 * w->c_cycles
              + (double)iaiso_hw_delta(a, b, IAISO_HW_STALL_BACKEND) / 1e6 * w->c_stall
-             + (double)iaiso_hw_delta(a, b, IAISO_HW_MBM_BYTES) / 1e6 * w->c_bw;
+             + (double)iaiso_hw_delta(a, b, IAISO_HW_MBM_BYTES) / 1e6 * w->c_bw
+             + (double)iaiso_hw_delta(a, b, IAISO_HW_ENERGY) / 1e6 * w->c_energy;
     if (!(u > 0)) return 0;
     if (u > 9007199254740991.0) return 9007199254740991ULL;
     return (uint64_t)u;
@@ -55,6 +83,10 @@ void iaiso_hw_signature_of(const iaiso_hw_snapshot *a, const iaiso_hw_snapshot *
     if (cyc && (a->valid_mask & b->valid_mask & IAISO_HW_INSTRUCTIONS)) { s->ipc = (double)ins / (double)cyc; s->have_ipc = 1; }
     if (cyc && (a->valid_mask & b->valid_mask & IAISO_HW_STALL_BACKEND)) { s->stall_share = (double)st / (double)cyc; s->have_stall = 1; }
     if (cc && cyc) { s->freq_ratio = (double)cyc / (double)cc; s->have_freq = 1; }
+    uint64_t de = iaiso_hw_delta(a, b, IAISO_HW_ENERGY), dt = b->ts_ns - a->ts_ns;
+    if (de && dt && b->ts_ns > a->ts_ns) { s->power_w = (double)de / (double)dt * 1e3; s->have_power = 1; }   /* uJ/ns = kW */
+    if (de && (a->valid_mask & b->valid_mask & IAISO_HW_INSTRUCTIONS)) { s->instructions_per_joule = (double)ins / ((double)de * 1e-6); s->have_ipj = 1; }
+    if (b->valid_mask & IAISO_HW_TEMP) { s->temp_c = (double)b->temp_mc / 1000.0; s->have_temp = 1; }
 }
 
 /* ------------------------------------------------------------------ generic timer (CNTVCT_EL0) */
@@ -93,11 +125,10 @@ static int timer_read(iaiso_hw_provider *p, iaiso_hw_snapshot *s) {
     s->ts_ns = t->frq ? (uint64_t)((__uint128_t)c * 1000000000u / t->frq) : 0;
     s->valid_mask = IAISO_HW_CONST_CYCLES | IAISO_HW_TIMER;
     return 0;
-#elif defined(__linux__)
+#elif defined(__linux__) || defined(_WIN32)
     (void)p;
-    struct timespec ts;
-    if (clock_gettime(CLOCK_MONOTONIC, &ts)) return -1;
-    s->ts_ns = (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+    s->ts_ns = iaiso_mono_ns();
+    if (!s->ts_ns) return -1;
     s->valid_mask = IAISO_HW_TIMER;
     return 0;
 #else
@@ -112,6 +143,8 @@ int iaiso_hw_timer_provider(iaiso_hw_provider *p) {
     g_timer.frq = rd_cntfrq();
     if (!g_timer.frq) return -1;
     p->name = "arm-generic-timer";
+#elif defined(_WIN32)
+    p->name = "qpc-timer";
 #else
     p->name = "monotonic-clock";
 #endif
@@ -212,7 +245,7 @@ static int resctrl_read(iaiso_hw_provider *p, iaiso_hw_snapshot *s) {
         FILE *fp = fopen(f, "r");
         if (!fp) continue;
         unsigned long long v;
-        if (fscanf(fp, "%llu", &v) == 1) { total += v; any = 1; }   /* "Unavailable" reads as invalid */
+        if (iaiso_read_u64_fp(fp, &v) == 0) { total += v; any = 1; }   /* "Unavailable" reads as invalid */
         fclose(fp);
     }
     closedir(d);
@@ -248,6 +281,7 @@ int iaiso_hw_resctrl_provider(iaiso_hw_provider *p, const char *mon_dir) {
     return 0;
 #else
     (void)mon_dir;
+    (void)resctrl_read;   /* resctrl is Linux only; keeps -Werror builds for Windows clean */
     return -1;
 #endif
 }
@@ -285,22 +319,94 @@ int iaiso_hw_sim_provider(iaiso_hw_provider *p, uint64_t seed, double cycles_per
 }
 
 /* ------------------------------------------------------------------ replayed trace (CSV) */
-/* Each line: ts_ns,cycles,instructions,stall_backend,const_cycles,mbm_bytes,valid_mask (decimal). '#' comments. */
+/* Each line: ts_ns,cycles,instructions,stall_backend,const_cycles,mbm_bytes,valid_mask[,energy_uj] (decimal).
+ * '#' comments. The optional 8th column (0.2.0) carries cumulative microjoules for IAISO_HW_ENERGY. */
 
 typedef struct { FILE *f; } replay_state;
 
+int iaiso_parse_u64(const char *s, unsigned long long *v) {
+    unsigned long long x = 0;
+    int i = 0;
+    for (; s[i] >= '0' && s[i] <= '9'; i++) {
+        unsigned d = (unsigned)(s[i] - '0');
+        if (x > (ULLONG_MAX - d) / 10ULL) return -1;
+        x = x * 10ULL + d;
+    }
+    if (i == 0) return -1;
+    *v = x;
+    return i;
+}
+
+int iaiso_read_u64_fp(FILE *f, unsigned long long *v) {
+    char b[64];
+    size_t n = fread(b, 1, sizeof b - 1, f);
+    b[n] = 0;
+    if (n == sizeof b - 1) return -1;             /* longer than any counter */
+    if (memchr(b, 0, n)) return -1;               /* HW-D06: "123\0junk" was read as 123 */
+    int k = iaiso_parse_u64(b, v);
+    if (k < 0) return -1;
+    const char *q = b + k;                        /* HW-D06: one trailing newline at most (what sysfs writes) */
+    if (*q == '\n') q++;
+    return *q == 0 ? 0 : -1;
+}
+
+/* HW-D04/HW-D06/HW-D07: a line is 7 or 8 strict decimals separated by single commas, optional CR LF. Signs, spaces,
+ * junk, NUL bytes, extra columns, a valid_mask outside the 7 defined bits, and the energy bit on a 7-column line make
+ * the trace malformed (the provider fails, the governor counts it). Comment lines of any length are skipped without
+ * being buffered; a data line over 511 characters is malformed. */
+#define REPLAY_LINE_MAX 511
+static int replay_line(const char *line, iaiso_hw_snapshot *s) {
+    unsigned long long v[8] = {0};
+    int n = 0;
+    const char *q = line;
+    for (;;) {
+        if (n == 8) return -1;
+        int k = iaiso_parse_u64(q, &v[n]);
+        if (k < 0) return -1;
+        n++; q += k;
+        if (*q == ',') { q++; continue; }
+        if (*q == 0) break;
+        return -1;
+    }
+    if (n != 7 && n != 8) return -1;
+    if (v[6] & ~0x7FULL) return -1;               /* HW-D06: out-of-range bits were silently masked */
+    if (n == 7 && (v[6] & IAISO_HW_ENERGY)) return -1;   /* HW-D07: energy claimed with no energy column */
+    memset(s, 0, sizeof *s);
+    s->ts_ns = v[0]; s->cycles = v[1]; s->instructions = v[2]; s->stall_backend = v[3];
+    s->const_cycles = v[4]; s->mbm_bytes = v[5]; s->valid_mask = (uint32_t)v[6];
+    s->energy_uj = v[7];
+    s->kind = IAISO_HW_REPLAYED;
+    return 0;
+}
+
+/* Reads one line into buf (at most cap-1 bytes kept). Returns 1 with *len, *more (bytes beyond buf) and *nul set,
+ * or 0 at end of file with nothing read. Memory use is bounded whatever the line length (HW-D07). */
+static int replay_getline(FILE *f, char *buf, size_t cap, size_t *len, int *more, int *nul) {
+    int ch, any = 0;
+    *len = 0; *more = 0; *nul = 0;
+    while ((ch = fgetc(f)) != EOF) {
+        any = 1;
+        if (ch == '\n') break;
+        if (ch == 0) *nul = 1;
+        if (*len < cap - 1) buf[(*len)++] = (char)ch; else *more = 1;
+    }
+    buf[*len] = 0;
+    return any;
+}
+
 static int replay_read(iaiso_hw_provider *p, iaiso_hw_snapshot *s) {
     replay_state *st = (replay_state *)p->state;
-    char line[512];
-    while (fgets(line, sizeof line, st->f)) {
-        if (line[0] == '#' || line[0] == '\n') continue;
-        unsigned long long v[7];
-        if (sscanf(line, "%llu,%llu,%llu,%llu,%llu,%llu,%llu", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6]) != 7) return -1;
-        memset(s, 0, sizeof *s);
-        s->ts_ns = v[0]; s->cycles = v[1]; s->instructions = v[2]; s->stall_backend = v[3];
-        s->const_cycles = v[4]; s->mbm_bytes = v[5]; s->valid_mask = (uint32_t)v[6] & 0x3Fu;
-        s->kind = IAISO_HW_REPLAYED;
-        return 0;
+    char line[REPLAY_LINE_MAX + 2];
+    size_t len;
+    int more, nul;
+    while (replay_getline(st->f, line, sizeof line, &len, &more, &nul)) {
+        if (nul) return -1;
+        if (line[0] == '#') continue;              /* comment, any length */
+        if (more) return -1;                       /* over-long data line */
+        if (len && line[len - 1] == '\r') line[--len] = 0;
+        if (len == 0) continue;
+        if (len > REPLAY_LINE_MAX) return -1;
+        return replay_line(line, s);
     }
     return -1;   /* end of trace: the caller sees a provider failure */
 }
@@ -318,6 +424,6 @@ int iaiso_hw_replay_provider(iaiso_hw_provider *p, const char *path) {
     if (!st) { fclose(f); return -1; }
     st->f = f;
     p->name = "replay"; p->kind = IAISO_HW_REPLAYED;
-    p->work_mask = IAISO_HW_CYCLES | IAISO_HW_STALL_BACKEND | IAISO_HW_MBM_BYTES;   /* per-sample valid_mask still applies */ p->read = replay_read; p->close = replay_close; p->state = st;
+    p->work_mask = IAISO_HW_CYCLES | IAISO_HW_STALL_BACKEND | IAISO_HW_MBM_BYTES | IAISO_HW_ENERGY;   /* per-sample valid_mask still applies */ p->read = replay_read; p->close = replay_close; p->state = st;
     return 0;
 }

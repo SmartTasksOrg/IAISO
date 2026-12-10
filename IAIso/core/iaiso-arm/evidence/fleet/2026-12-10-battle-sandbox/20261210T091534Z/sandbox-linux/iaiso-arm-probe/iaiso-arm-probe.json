@@ -1,0 +1,31 @@
+{
+ "version": "0.3.0",
+ "os": "linux-or-other",
+ "cpu_vendor": "GenuineIntel",
+ "cpu_brand": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+ "arch": "x86_64",
+ "providers": [
+  {
+   "provider": "monotonic-clock",
+   "kind": "measured",
+   "valid_mask": 32
+  }
+ ],
+ "unavailable": [
+  "perf",
+  "resctrl",
+  "rapl",
+  "nvml",
+  "wincycles",
+  "emi",
+  "amdsmi"
+ ],
+ "why": {
+  "rapl": "rapl: /sys/class/powercap not present (no powercap driver)",
+  "nvml": "nvml: cannot load libnvidia-ml.so.1 (no NVIDIA driver?)",
+  "wincycles": "wincycles: Windows only",
+  "emi": "emi: Windows only",
+  "amdsmi": "amdsmi: cannot load libamd_smi.so (no ROCm / AMD SMI installed?)"
+ },
+ "hottest_sensor_mc": null
+}

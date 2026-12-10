@@ -1,0 +1,29 @@
+import asyncio
+
+from iaiso_integrations.ot import ConduitGateway, OneWayPublisher, TagPolicy
+from iaiso_integrations.ot.adapters.unbuilt import Dnp3Adapter, Iec61850Adapter
+from test_ot_gateway import MemPlant
+
+import pytest
+
+
+async def test_publisher_is_outbound_only(make_gov):
+    out = []
+    gw = ConduitGateway(MemPlant(), "site1", {"Pump": TagPolicy(0, 80)}, make_gov())
+    pub = OneWayPublisher(gw, out.append, interval_s=0.01)
+    msg = await pub.publish_once()
+    assert out == [msg] and msg["tags"]["Pump"]["value"] == 40.0 and msg["tags"]["Pump"]["label"] == "simulated"
+    public = {n for n in dir(pub) if not n.startswith("_")}
+    assert public == {"gateway", "sink", "interval", "publish_once", "run"}     # nothing the AI zone can call into
+    stop = asyncio.Event()
+    task = asyncio.create_task(pub.run(stop))
+    await asyncio.sleep(0.05)
+    stop.set()
+    await task
+    assert len(out) >= 2
+
+
+def test_unbuilt_protocols_say_so():
+    for cls in (Dnp3Adapter, Iec61850Adapter):
+        with pytest.raises(NotImplementedError, match="not proven"):
+            cls()

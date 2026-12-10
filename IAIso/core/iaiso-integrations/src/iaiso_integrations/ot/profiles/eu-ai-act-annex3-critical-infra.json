@@ -1,0 +1,30 @@
+{
+ "id": "eu-ai-act-annex3-critical-infra",
+ "status": "draft",
+ "source": "EU AI Act Annex III point 2 (safety components in critical infrastructure); obligations apply from 2 Dec 2027 after the Digital Omnibus (secondary sources in corpus guidance/eu_ai_act_critical_infrastructure.md).",
+ "pressure": {
+  "escalation_threshold": 0.6,
+  "release_threshold": 0.85,
+  "post_release_lock": true
+ },
+ "governor": {
+  "approval_ttl_seconds": 300
+ },
+ "evidence": [
+  {
+   "obligation": "Art. 12 record-keeping (automatic logs)",
+   "mechanism": "AuditChain",
+   "test": "test_core::test_audit_chain_verifies_and_detects_tampering"
+  },
+  {
+   "obligation": "Art. 14 human oversight (ability to intervene and stop)",
+   "mechanism": "escalation approvals; release lock; operator reset",
+   "test": "test_ot_gateway::test_escalation_then_single_use_approval"
+  },
+  {
+   "obligation": "Art. 15 robustness against manipulation (prompt injection)",
+   "mechanism": "scope, bounds, pressure from denied attempts",
+   "test": "test_ot_opcua::test_injection_demo_locks_and_plant_keeps_running"
+  }
+ ]
+}

@@ -13,6 +13,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import sys
 from pathlib import Path
 
 __all__ = ["Governor", "IaisoArmError", "library_version"]
@@ -26,16 +27,23 @@ class IaisoArmError(RuntimeError):
     pass
 
 
-def _load() -> ctypes.CDLL:
-    cands = [os.environ.get("IAISO_ARM_LIB", "")]
+def _lib_candidates(platform: str | None = None) -> list[str]:
+    """Where the shared library is looked for, in order. 0.3.0 (WIN-D01): iaiso_arm.dll on Windows, from
+    IAISO_ARM_LIB, next to this package, or build/windows (made by `make windows`). Never from PATH or the CWD."""
+    platform = platform or sys.platform
+    name, build = ("iaiso_arm.dll", "windows") if platform.startswith("win") else ("libiaiso_arm.so", "host")
     here = Path(__file__).resolve().parent
-    cands += [str(here / "libiaiso_arm.so"), str(here.parents[1] / "build" / "host" / "libiaiso_arm.so")]
-    for c in cands:
-        if c and Path(c).exists():
+    return [os.environ.get("IAISO_ARM_LIB", ""), str(here / name), str(here.parents[1] / "build" / build / name)]
+
+
+def _load() -> ctypes.CDLL:
+    for c in _lib_candidates():
+        if c and Path(c).is_absolute() and Path(c).exists():
             lib = ctypes.CDLL(c)
             break
     else:
-        raise IaisoArmError("libiaiso_arm.so not found (set IAISO_ARM_LIB or run `make` in iaiso-arm)")
+        name = "iaiso_arm.dll" if sys.platform.startswith("win") else "libiaiso_arm.so"
+        raise IaisoArmError(f"{name} not found (set IAISO_ARM_LIB to an absolute path, or run `make` in iaiso-arm)")
     lib.iaiso_capi_new.restype = ctypes.c_void_p
     lib.iaiso_capi_new.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int,
                                    _EVENT_FN, ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]

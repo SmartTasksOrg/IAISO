@@ -73,6 +73,120 @@ jobs:
       - name: No document names a package the maintainers do not hold
         run: python scripts/check_install_lines.py
 
+  integrations:
+    # IAIso/core/iaiso-integrations: OT gateway, CNC, agent adapters, kits. Installed from this checkout only (the name
+    # is not published; see names.json). Dependencies pinned to the versions the suite passed with (constraints/);
+    # SmartTasks wheels installed only if they are the exact files tested (SHA-256 below). CrewAI needs openai<3,
+    # which conflicts with the OpenAI Agents SDK, so it runs in its own job. No live LLM, PLC or CNC is contacted.
+    name: iaiso-integrations (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: main, slug: main, constraints: tested.txt, extras: 'test,opcua,modbus,mcp,langgraph,autogen,ag2,openai-agents,claude-agent-sdk', tests: tests}
+          - {name: crewai, slug: crewai, constraints: tested-crewai.txt, extras: 'test,crewai', tests: tests_crewai}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, read 2026-10-08
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, read 2026-10-08
+        with:
+          python-version: '3.12'
+      - name: SmartTasks wheels (exact files only)
+        if: matrix.slug == 'main'
+        run: |
+          W="$RUNNER_TEMP/wheels"
+          python -m pip download --no-deps "sf-smartgate==0.1.0" "sf-smartfabric==0.5.1" "sf-smartagency==0.1.0" -d "$W"
+          printf '%s\n' \
+            "f26b1e145edbe741559697b948bbeb8c0549ef584ba8d246fc147b794b9c6ca2  $W/sf_smartgate-0.1.0-py3-none-any.whl" \
+            "763cb7062e078abffc6d02b69fd90bc93a1fcbe67f5fb9330fc50d70bbf3f326  $W/sf_smartfabric-0.5.1-py3-none-any.whl" \
+            "383b1c4b8a47ba4c5ecb5c9e1855c8ee67dabfc6dade8aadfae14423802266ec  $W/sf_smartagency-0.1.0-py3-none-any.whl" | sha256sum -c -
+          python -m pip install --no-deps "$W"/sf_smart*.whl
+      - name: Install from this checkout with the tested pins
+        run: |
+          C=IAIso/core/iaiso-integrations/constraints/${{ matrix.constraints }}
+          python -m pip install -c "$C" "./IAIso/core/iaiso-python" "./IAIso/core/iaiso-integrations[${{ matrix.extras }}]"
+          python -m pip freeze > "$RUNNER_TEMP/freeze.txt"
+      - name: Tests
+        working-directory: IAIso/core/iaiso-integrations
+        shell: bash    # CI-D01: the default shell has no pipefail, so "pytest | tee" passed even when tests failed
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/iaiso-integrations-ci"
+          python -m pytest -q -p no:cacheprovider ${{ matrix.tests }} --junitxml="$RUNNER_TEMP/iaiso-integrations-ci/junit.xml" 2>&1 | tee "$RUNNER_TEMP/iaiso-integrations-ci/pytest.log"
+          cp "$RUNNER_TEMP/freeze.txt" "$RUNNER_TEMP/iaiso-integrations-ci/"
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1, read 2026-10-08
+        with:
+          name: iaiso-integrations-ci-${{ matrix.slug }}
+          path: ${{ runner.temp }}/iaiso-integrations-ci
+          retention-days: 90
+          if-no-files-found: error
+
+  arm-port-windows:
+    # Battle 3 (WIN-D01): the same C library on real Windows. Visual Studio + CMake build, the spec vectors, test_core
+    # and test_win (QueryPerformanceCounter, QueryProcessCycleTime, BCryptGenRandom, 'auto' -> wincycles, EMI/NVML
+    # report why they are absent on a hosted VM). Hosted runners have no energy meter or GPU: those paths are proven
+    # on the maintainers' own machines through the fleet lab (docs/FLEET_LAB.md), not here.
+    name: iaiso-arm (Windows, MSVC)
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, read 2026-10-08
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, read 2026-10-08
+        with:
+          python-version: '3.12'
+      - name: Build (CMake, Visual Studio)
+        working-directory: IAIso/core/iaiso-arm
+        run: |
+          cmake -S . -B build-cmake -A x64
+          cmake --build build-cmake --config Release
+      - name: Spec vectors and Windows tests (ctest)
+        working-directory: IAIso/core/iaiso-arm
+        run: ctest --test-dir build-cmake -C Release --output-on-failure
+      - name: Python binding on Windows (first hosted run; becomes a gate once it has passed)
+        continue-on-error: true
+        working-directory: IAIso/core/iaiso-arm
+        shell: pwsh
+        run: |
+          python -m pip install ../iaiso-python "pytest>=7.4"
+          $env:IAISO_ARM_LIB = (Resolve-Path build-cmake/Release/iaiso_arm.dll).Path
+          $env:PYTHONPATH = (Resolve-Path python).Path
+          python -m pytest -q -p no:cacheprovider python/tests/test_windows_loader.py python/tests/test_binding.py
+
+  arm-port-windows-kit:
+    # Cross-built Windows kit (zig cc, MinGW-w64 target) with SHA256SUMS and the PowerShell runner, kept as an artifact
+    # so fleet machines run exactly what CI built. ziglang is installed only if it is the exact wheel the battle used.
+    name: iaiso-arm Windows kit (cross-built)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, read 2026-10-08
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, read 2026-10-08
+        with:
+          python-version: '3.12'
+      - name: Pinned zig toolchain
+        run: |
+          python -m pip download --no-deps --only-binary=:all: "ziglang==0.17.1" -d "$RUNNER_TEMP/zig"
+          echo "ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54  $(ls $RUNNER_TEMP/zig/ziglang-0.17.1-*manylinux*.whl)" | sha256sum -c -
+          python -m pip install --no-deps "$RUNNER_TEMP"/zig/ziglang-0.17.1-*.whl
+      - name: Build the kit (warnings are errors)
+        working-directory: IAIso/core/iaiso-arm
+        run: make windows-kit WINCC="python -m ziglang cc -target x86_64-windows-gnu"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1, read 2026-10-08
+        with:
+          name: iaiso-arm-windows-kit
+          path: IAIso/core/iaiso-arm/build/windows/kit
+          retention-days: 90
+          if-no-files-found: error
+
   arm-port:
     # One script runs every gate (IAIso/core/iaiso-arm/tools/ci_run.sh). Results, logs, probe and bench are kept as a
     # run artifact for 90 days and shown on the run page; nothing is committed back from CI. Runners are pinned to
@@ -114,6 +228,7 @@ jobs:
         env:
           FUZZ_SECONDS: '60'
           PYTHON: python
+          IAISO_CI_TUNE_PERF: '1'   # throwaway runner: ci_run.sh may lower perf_event_paranoid (restored on exit)
         run: bash IAIso/core/iaiso-arm/tools/ci_run.sh ${{ matrix.mode }} "$RUNNER_TEMP/iaiso-arm-ci"
       - name: Keep the evidence
         if: always()

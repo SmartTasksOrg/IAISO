@@ -30,9 +30,31 @@ def _template() -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+def platform_posture(probe: dict | None = None, gpu_probe: dict | None = None, facts: dict | None = None) -> dict:
+    """K8S-D02 (battle 3 round 6): where this node runs, for placement.l3_compute. Built from the iaiso-arm probe, the
+    iaiso-gpu probe and iaiso_integrations.containment.platform_facts() output. Descriptive only: fingerprint() never
+    lets it set confidential_compute or Layer 0 (a CCA realm is a VM too, so virtualisation does not lower them)."""
+    probe, gpu_probe, facts = probe or {}, gpu_probe or {}, facts or {}
+    accels = []
+    for d in gpu_probe.get("devices") or []:
+        accels.append({"vendor": "nvidia", "name": d.get("name"), "energy": d.get("energy_quality"),
+                       "label": gpu_probe.get("label")})
+    for d in (gpu_probe.get("amd") or {}).get("devices") or []:
+        accels.append({"vendor": "amd", "name": f"AMD GPU {d.get('index')}", "energy": d.get("energy_quality"),
+                       "label": (gpu_probe.get("amd") or {}).get("label"), "validated": False})
+    hv = probe.get("hypervisor")
+    vm = facts.get("virtual_machine")
+    measured_energy = sorted({p.get("provider") for p in probe.get("providers") or []
+                              if p.get("kind") == "measured" and "energy_delta_uj" in p})
+    return {"accelerator": "gpu" if accels else "cpu", "accelerators": accels,
+            "cpu": probe.get("cpu_brand"), "virtualized": bool(hv) or bool(vm), "hypervisor": hv or vm,
+            "container": facts.get("container"), "kubernetes": bool(facts.get("kubernetes")),
+            "measured_energy_sources": measured_energy}
+
+
 def fingerprint(*, governor, node_id: str, address: str, nonce: bytes = b"", token_challenge: bytes | None = None,
                 token_sha256: str = "", profile_id: str | None = None, jurisdiction: dict | None = None,
-                timeout_ms: int = 30000) -> dict:
+                timeout_ms: int = 30000, platform: dict | None = None) -> dict:
     """Everything that decides attestation comes from the Governor itself (ARM-D10): its provider kind, its config
     in force and its canonical text. Nothing the caller asserts can raise hardware_attested."""
     logical = governor.config
@@ -44,6 +66,9 @@ def fingerprint(*, governor, node_id: str, address: str, nonce: bytes = b"", tok
     fp["identity"]["address"] = address
     fp["identity"]["attestation"] = (f"cca:bound:sha256:{token_sha256}" if attested else "none")
     fp["placement"]["l3_compute"] = {"accelerator": "cpu", "confidential_compute": bool(attested)}
+    if platform:   # descriptive facts only; attestation fields stay the governor's (K8S-D02)
+        fp["placement"]["l3_compute"].update({k: v for k, v in platform.items() if k != "confidential_compute"})
+        fp["placement"]["l3_compute"]["confidential_compute"] = bool(attested)
     if jurisdiction:
         fp["placement"]["l8_jurisdiction"] = jurisdiction
     pz = fp["iaiso"]["pressure"]

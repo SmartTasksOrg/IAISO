@@ -8,6 +8,12 @@
 #ifndef IAISO_FREESTANDING
 #include <time.h>
 #endif
+#if !defined(IAISO_FREESTANDING) && defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 #include "iaiso_arm.h"
 #include "json.h"
@@ -142,7 +148,13 @@ static void totals_json(const iaiso_engine *e, char *t, size_t n) {
 
 static double wall_clock(void *ctx) {
     (void)ctx;
-#ifndef IAISO_FREESTANDING
+#if !defined(IAISO_FREESTANDING) && defined(_WIN32)
+    /* WIN-D01: FILETIME counts 100 ns since 1601-01-01; 11644473600 s separate it from the Unix epoch */
+    FILETIME ft;
+    GetSystemTimePreciseAsFileTime(&ft);
+    unsigned long long t = ((unsigned long long)ft.dwHighDateTime << 32) | ft.dwLowDateTime;
+    return (double)(t / 10000000ULL) - 11644473600.0 + (double)(t % 10000000ULL) / 1e7;
+#elif !defined(IAISO_FREESTANDING)
     struct timespec ts;
     if (clock_gettime(CLOCK_REALTIME, &ts) == 0) return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
 #endif

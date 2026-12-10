@@ -1,0 +1,57 @@
+{
+ "id": "cisa-ai-ot-2025",
+ "status": "draft",
+ "source": "Principles for the Secure Integration of AI in OT (CISA, ASD ACSC and partners), 3 Dec 2025: https://www.cyber.gov.au/business-government/secure-design/operational-technology-environments/principles-for-the-secure-integration-of-artificial-intelligence-in-operational-technology",
+ "pressure": {
+  "escalation_threshold": 0.6,
+  "release_threshold": 0.85,
+  "post_release_lock": true,
+  "max_total_tool_calls": 500
+ },
+ "governor": {
+  "approval_ttl_seconds": 300,
+  "max_signal_age_s": 5
+ },
+ "evidence": [
+  {
+   "obligation": "P1 LLMs should not make safety decisions",
+   "mechanism": "IAIso governs proposed writes only; trips/interlock tags are read-only for agents (TagPolicy.writable=False)",
+   "test": "test_ot_gateway::test_read_only_tag_denied"
+  },
+  {
+   "obligation": "P1 validate AI outputs against independent signals",
+   "mechanism": "current reading taken before every write; max_step against it; plant signals as SignalWatch inputs",
+   "test": "test_ot_gateway::test_step_limit_uses_current_reading"
+  },
+  {
+   "obligation": "P2 push-based data flow, no persistent inbound access",
+   "mechanism": "OneWayPublisher; the gateway is the only write path",
+   "test": "test_ot_publisher::test_publisher_is_outbound_only"
+  },
+  {
+   "obligation": "P2 limit AI active control without a human in the loop",
+   "mechanism": "escalation threshold -> digest-bound single-use approval",
+   "test": "test_ot_gateway::test_escalation_then_single_use_approval"
+  },
+  {
+   "obligation": "P2 failsafe: revert to traditional automation",
+   "mechanism": "release removes the AI's write authority; the plant runs on its PLC logic",
+   "test": "test_ot_opcua::test_injection_demo_locks_and_plant_keeps_running"
+  },
+  {
+   "obligation": "P3 thresholds for falling back to non-AI systems",
+   "mechanism": "escalation_threshold / release_threshold in this profile",
+   "test": "test_core::test_denied_attempts_escalate_then_release"
+  },
+  {
+   "obligation": "P4 audit trail with timestamps, inputs, outputs; AI has its own identity",
+   "mechanism": "AuditChain, subject = agent id, approver ids distinct",
+   "test": "test_core::test_audit_chain_verifies_and_detects_tampering"
+  },
+  {
+   "obligation": "P4 monitor AI behaviour against safe operating bounds",
+   "mechanism": "TagPolicy bounds, step and rate limits; pressure from risk",
+   "test": "test_ot_gateway::test_bounds_step_and_rate"
+  }
+ ]
+}

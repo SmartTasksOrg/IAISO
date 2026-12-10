@@ -1,6 +1,6 @@
 # iaiso-arm
 
-IAIso for the Arm stack, in C99. Status: **0.1.0, experimental.**
+IAIso for the Arm stack, in C99, with Layer 0 providers for x86 Linux and Windows. Status: **0.3.0, experimental.**
 
 It has two halves:
 
@@ -150,6 +150,52 @@ counts (`evidence/silicon/2026-12-07-raspberry-pi/`).
 Attestation: `iaiso_attest_challenge` binds `SHA-256(canonical config) || SHA-256(nonce)` into a 64-byte
 challenge, and `iaiso_attest_tsm_report` asks a CCA realm's configfs-tsm interface for a token. It returns an error
 anywhere else and never fabricates a token. Token signature verification is not implemented yet.
+
+### Energy, GPUs and temperature (0.2.0)
+
+Layer 0 is not Arm-only. The same library reads energy on x86 and NVIDIA GPUs, so a governed step can cost joules,
+not only cycles:
+
+| Provider string | Source | Counts as work | Label |
+|---|---|---|---|
+| `rapl` / `rapl:<sysfs-root>` | Linux powercap `<vendor>-rapl:N` package zones (`energy_uj`, wraparound at `max_energy_range_uj`) on Intel and AMD | energy (joules) | `measured` on `/sys`, `simulated` for any other root |
+| `nvml` / `nvml:<gpu-index>` | `libnvidia-ml.so.1` loaded at run time (`nvmlDeviceGetTotalEnergyConsumption`); no build dependency | energy (joules) | `measured`, or `simulated` when the library is the test stub |
+| `combo:<p>,<p>[,thermal]` | up to 4 providers merged (cycles from the first that has them, energy summed); `thermal` attaches the hottest hwmon sensor | union | the least trustworthy child's label |
+| `amdsmi` / `amdsmi:<gpu-index>` | AMD Radeon/Instinct through `libamd_smi.so` loaded at run time (`amdsmi_get_energy_count`; Linux bare metal) | energy (joules) | `measured` from a root-owned library, `simulated` for the test stub; **not validated on Radeon hardware** |
+| `auto+energy` | `perf`, plus RAPL, NVML, AMD SMI and thermal metadata where present | union | as above |
+
+The physical work unit gains `energy_uj / 1e6 * c_energy` (1 unit per joule, a placeholder until calibrated). The
+signature reports power in watts and instructions per joule. Temperature is metadata only: it never adds pressure.
+**Energy is host-wide.** RAPL counts the whole package and NVML the whole GPU, so on a shared host other tenants'
+work adds to your agent's pressure, and a noisy neighbour can push it into a lock (threat AT15). Use the energy
+providers on dedicated hosts and GPUs; `perf` stays per-process. RAPL wrap correction assumes at most one wrap
+between reads (about 15 minutes per package at 300 W, AT16). A library is labelled `measured` only if it is
+root-owned and not writable by others (AT14).
+Sub-zones, `intel-rapl-mmio` and `psys` zones are skipped so energy is not counted twice. A counter that goes
+backwards without a known range fails the read, and three failed reads lock Layer 0. On most kernels RAPL is
+readable by root only; see [`docs/HARDWARE_KITS.md`](docs/HARDWARE_KITS.md) for the trade-off before granting
+access.
+
+### Windows (0.3.0)
+
+The same library builds for x86_64 Windows: `make windows-kit` (cross-build with MinGW-w64 or `zig cc`) or CMake on
+the machine itself (see [`docs/WINDOWS.md`](docs/WINDOWS.md)).
+
+| Provider string | Source | Counts as work | Label |
+|---|---|---|---|
+| `timer` | QueryPerformanceCounter | no (a clock is not work) | `measured` |
+| `wincycles` | QueryProcessCycleTime: cycles of every thread in this process, user + kernel | cycles | `measured` |
+| `emi` / `emi:<channels>` | Energy Meter Interface (`GUID_DEVICE_ENERGY_METER`), v1/v2; default channels `*PKG*`, `*` for all | energy (joules) | `measured`, or an error that names why |
+| `nvml` / `nvml:<gpu-index>` | `nvml.dll` from System32 only | energy (joules) | `measured` only when loaded from System32 |
+| `auto` / `auto+energy` | `wincycles`, plus EMI and NVML where present | union | the least trustworthy child's label |
+
+`wincycles` counts cycles, not instructions, and has no stall counter, so the IPC and stall-share signature fields
+stay empty on Windows. EMI energy is host-wide like RAPL (threat AT15). Status: built and unit-tested in CI; EMI,
+NVML and the cycle counter are validated per machine by the fleet lab, and none were run on physical Windows
+hardware during the battle.
+
+Per-machine status: [`docs/HARDWARE_MATRIX.md`](docs/HARDWARE_MATRIX.md). How results are gathered:
+[`docs/FLEET_LAB.md`](docs/FLEET_LAB.md).
 
 ## Upper layers: binding, fleet, organisation, jurisdiction
 

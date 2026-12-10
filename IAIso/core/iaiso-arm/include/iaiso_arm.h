@@ -21,7 +21,7 @@
 extern "C" {
 #endif
 
-#define IAISO_ARM_VERSION "0.1.0"
+#define IAISO_ARM_VERSION "0.3.0"
 #define IAISO_SPEC_EVENTS_SCHEMA_VERSION "1.0"
 #define IAISO_MAX_MODELS 16
 #define IAISO_MAX_NAME 64
@@ -198,7 +198,9 @@ typedef enum { IAISO_HW_MEASURED = 0, IAISO_HW_SIMULATED = 1, IAISO_HW_REPLAYED 
 
 enum {
     IAISO_HW_CYCLES = 1u << 0, IAISO_HW_INSTRUCTIONS = 1u << 1, IAISO_HW_STALL_BACKEND = 1u << 2,
-    IAISO_HW_CONST_CYCLES = 1u << 3, IAISO_HW_MBM_BYTES = 1u << 4, IAISO_HW_TIMER = 1u << 5
+    IAISO_HW_CONST_CYCLES = 1u << 3, IAISO_HW_MBM_BYTES = 1u << 4, IAISO_HW_TIMER = 1u << 5,
+    IAISO_HW_ENERGY = 1u << 6,   /* cumulative energy in microjoules (RAPL, NVML); a work counter */
+    IAISO_HW_TEMP = 1u << 7      /* temperature in millidegrees Celsius (hwmon); metadata, never work */
 };
 
 typedef struct {
@@ -206,6 +208,8 @@ typedef struct {
     uint64_t cycles, instructions, stall_backend, const_cycles, mbm_bytes;
     uint32_t valid_mask;
     uint8_t kind; /* iaiso_hw_kind */
+    uint64_t energy_uj;   /* 0.2.0: cumulative microjoules, valid with IAISO_HW_ENERGY */
+    int32_t temp_mc;      /* 0.2.0: hottest selected sensor, millidegrees C, valid with IAISO_HW_TEMP */
 } iaiso_hw_snapshot;
 
 typedef struct iaiso_hw_provider {
@@ -217,9 +221,10 @@ typedef struct iaiso_hw_provider {
     void *state;
 } iaiso_hw_provider;
 
-/* Work-unit weights for the physical channel: W = cycles/1e6*c_cyc + stall/1e6*c_stall + mbm_bytes/1e6*c_bw.
+/* Work-unit weights for the physical channel:
+ *   W = cycles/1e6*c_cyc + stall/1e6*c_stall + mbm_bytes/1e6*c_bw + energy_uj/1e6*c_energy (joules, 0.2.0).
  * Defaults are placeholders (design ARM-R07: unmet evidence, calibrate on real traces). */
-typedef struct { double c_cycles, c_stall, c_bw; } iaiso_hw_weights;
+typedef struct { double c_cycles, c_stall, c_bw, c_energy; } iaiso_hw_weights;
 void iaiso_hw_weights_default(iaiso_hw_weights *w);
 
 /* Delta between two snapshots, modulo 2^64; a counter not valid in both contributes 0. */
@@ -233,8 +238,44 @@ int iaiso_hw_resctrl_provider(iaiso_hw_provider *p, const char *mon_dir); /* MPA
 int iaiso_hw_sim_provider(iaiso_hw_provider *p, uint64_t seed, double cycles_per_ns); /* simulated, labelled */
 int iaiso_hw_replay_provider(iaiso_hw_provider *p, const char *trace_path);           /* replayed CSV trace */
 
+/* 0.2.0 energy and GPU providers (battle 2, round 2). err (IAISO_ERR_LEN, may be NULL) names the reason on failure.
+ * A non-default sysfs root, or an NVML library exporting iaiso_fake_nvml, labels the provider SIMULATED. */
+int iaiso_hw_rapl_provider(iaiso_hw_provider *p, const char *sysfs_root, char *err);   /* powercap *-rapl:N energy_uj */
+int iaiso_hw_nvml_provider(iaiso_hw_provider *p, const char *lib_path, int device_index, char *err); /* -1 = all GPUs */
+/* Hottest temp*_input under <sysfs_root>/class/hwmon (millidegrees C); 0 ok, -1 none readable. Metadata only. */
+int iaiso_hw_thermal_max(const char *sysfs_root, int32_t *temp_mc);
+/* Up to 4 children, owned by the combo: cycles/instructions/stalls from the first child that has them, energy and
+ * MBM summed, kind = the least trustworthy child's kind, any child failure fails the read (fail closed).
+ * thermal_root (may be NULL) attaches IAISO_HW_TEMP metadata to every snapshot. */
+#define IAISO_HW_COMBO_MAX 4
+int iaiso_hw_combo_provider(iaiso_hw_provider *p, iaiso_hw_provider *children, int n, const char *thermal_root, char *err);
+
+/* 0.3.0 Windows providers (battle 3, WIN-D01). Both return -1 with err "... Windows only" on other systems.
+ * wincycles: QueryProcessCycleTime, CPU cycles charged to this process (user + kernel), IAISO_HW_CYCLES, MEASURED.
+ * emi: Windows Energy Meter Interface (v1/v2), cumulative energy in microjoules, MEASURED. channels selects EMI
+ *      channels by case-insensitive substring, comma-separated; NULL or "" = channels whose name contains "PKG"
+ *      (package energy, so core and package channels are not double counted); "*" = every channel.
+ * On Windows the timer provider uses QueryPerformanceCounter and NVML is loaded as nvml.dll from System32 only. */
+int iaiso_hw_wincycles_provider(iaiso_hw_provider *p, char *err);
+int iaiso_hw_emi_provider(iaiso_hw_provider *p, const char *channels, char *err);
+
+/* 0.3.0 AMD (battle 3 round 4, GPU-D02). amdsmi: AMD GPUs through libamd_smi.so (dlopen, Linux bare metal),
+ * cumulative energy in microjoules; device_index -1 = all AMD GPUs. MEASURED only from a root-owned library, else
+ * SIMULATED. Not validated on Radeon hardware. Returns -1 with err "... Linux only" elsewhere. */
+int iaiso_hw_amdsmi_provider(iaiso_hw_provider *p, const char *lib_path, int device_index, char *err);
+/* CPU vendor ("GenuineIntel", "AuthenticAMD", "arm-impl-0x41") and brand string for fleet records; 0 ok, -1 unknown. */
+int iaiso_hw_cpu_info(char vendor[16], char brand[64]);
+/* Hypervisor check (round 6, K8S-D02): 1 virtualised (signature in name), 0 bare metal, -1 unknown (not x86). */
+int iaiso_hw_hypervisor(char name[16]);
+/* The same decision from raw CPUID values (leaf 1 ECX, leaf 0x40000000 EAX..EDX, leaf 0x40000003 EBX). A Hyper-V
+ * root partition (CreatePartitions privilege) is the physical host: 0, name "hyperv-root". For tests and replay. */
+int iaiso_hw_hypervisor_from_cpuid(unsigned ecx1, const unsigned l0[4], unsigned l3_ebx, char name[16]);
+
 /* Physical-channel metadata (IPC, backend-stall share) for the "complexity signature" (ARM-R08: metadata only). */
-typedef struct { double ipc, stall_share, freq_ratio; int have_ipc, have_stall, have_freq; } iaiso_hw_signature;
+typedef struct {
+    double ipc, stall_share, freq_ratio; int have_ipc, have_stall, have_freq;
+    double power_w, instructions_per_joule, temp_c; int have_power, have_ipj, have_temp;   /* 0.2.0 */
+} iaiso_hw_signature;
 void iaiso_hw_signature_of(const iaiso_hw_snapshot *a, const iaiso_hw_snapshot *b, iaiso_hw_signature *s);
 
 /* ------------------------------------------------------------------ dual-channel governor */

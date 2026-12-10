@@ -21,9 +21,7 @@ struct iaiso_handle {
 static double h_clock(void *ctx) {
     struct iaiso_handle *h = (struct iaiso_handle *)ctx;
     if (h->manual_clock) return h->now;
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+    return (double)iaiso_mono_ns() / 1e9;   /* WIN-D01: QueryPerformanceCounter on Windows */
 }
 static void h_sink(void *ctx, const iaiso_event *e) {
     struct iaiso_handle *h = (struct iaiso_handle *)ctx;
@@ -41,6 +39,94 @@ static int cfg_from(const char *json, int physical, iaiso_config *c, char *err) 
     return rc;
 }
 
+/* One provider from a spec: perf | timer | simulated | replay:<csv> | resctrl:<dir> | rapl | rapl:<sysfs-root> |
+ * nvml | nvml:<gpu-index> | wincycles | emi | emi:<channel-substrings> (0.3.0, Windows) | amdsmi | amdsmi:<gpu-index>. Returns 0 or -1 with e filled. */
+static int open_one(const char *p, iaiso_hw_provider *hw, char *e) {
+    int rc = -1;
+    if (!strncmp(p, "replay:", 7)) rc = iaiso_hw_replay_provider(hw, p + 7);
+    else if (!strncmp(p, "simulated", 9)) rc = iaiso_hw_sim_provider(hw, 1, 3.0);
+    else if (!strcmp(p, "perf")) rc = iaiso_hw_perf_provider(hw);
+    else if (!strcmp(p, "timer")) rc = iaiso_hw_timer_provider(hw);
+    else if (!strncmp(p, "resctrl:", 8)) rc = iaiso_hw_resctrl_provider(hw, p + 8);
+    else if (!strcmp(p, "rapl")) return iaiso_hw_rapl_provider(hw, NULL, e);
+    else if (!strncmp(p, "rapl:", 5)) return iaiso_hw_rapl_provider(hw, p + 5, e);
+    else if (!strcmp(p, "nvml")) return iaiso_hw_nvml_provider(hw, NULL, -1, e);
+    else if (!strcmp(p, "wincycles")) return iaiso_hw_wincycles_provider(hw, e);
+    else if (!strcmp(p, "amdsmi")) return iaiso_hw_amdsmi_provider(hw, NULL, -1, e);
+    else if (!strncmp(p, "amdsmi:", 7)) {
+        char *end = NULL;
+        long i = strtol(p + 7, &end, 10);
+        if (!end || *end || i < 0 || i > 64) { snprintf(e, IAISO_ERR_LEN, "amdsmi:<gpu-index> expects 0..64"); return -1; }
+        return iaiso_hw_amdsmi_provider(hw, NULL, (int)i, e);
+    }
+    else if (!strcmp(p, "emi")) return iaiso_hw_emi_provider(hw, NULL, e);
+    else if (!strncmp(p, "emi:", 4)) return iaiso_hw_emi_provider(hw, p + 4, e);
+    else if (!strncmp(p, "nvml:", 5)) {
+        char *end = NULL;
+        long i = strtol(p + 5, &end, 10);
+        if (!end || *end || i < 0 || i > 64) { snprintf(e, IAISO_ERR_LEN, "nvml:<gpu-index> expects 0..64"); return -1; }
+        return iaiso_hw_nvml_provider(hw, NULL, (int)i, e);
+    }
+    if (rc) snprintf(e, IAISO_ERR_LEN, "hardware provider '%.60s' unavailable", p);
+    return rc;
+}
+
+/* Reentrant split on ',' (empty items skipped); *save advances through the caller's buffer. */
+static char *next_tok(char **save) {
+    char *p = *save;
+    while (p && *p == ',') p++;
+    if (!p || !*p) { *save = p; return NULL; }
+    char *e = strchr(p, ',');
+    if (e) { *e = 0; *save = e + 1; } else *save = p + strlen(p);
+    return p;
+}
+
+/* The hardware work counter 'auto' requires: perf_event on Linux, QueryProcessCycleTime on Windows (WIN-D01). */
+#if defined(_WIN32)
+#define WORK_COUNTER_NAME "wincycles"
+static int work_counter(iaiso_hw_provider *p) { return iaiso_hw_wincycles_provider(p, NULL); }
+#else
+#define WORK_COUNTER_NAME "perf"
+static int work_counter(iaiso_hw_provider *p) { return iaiso_hw_perf_provider(p); }
+#endif
+
+/* combo:<spec>,<spec>[,thermal|thermal:<sysfs-root>] and auto+energy (perf required; rapl, nvml and thermal metadata
+ * added when present). Children are owned by the combo. */
+static int open_combo(const char *list, int auto_energy, iaiso_hw_provider *hw, char *e) {
+    iaiso_hw_provider kids[IAISO_HW_COMBO_MAX];
+    int n = 0, rc = 0;
+    const char *thermal = NULL;
+    char therm_buf[256] = "";
+    if (auto_energy) {
+        if (work_counter(&kids[n]) != 0) {
+            snprintf(e, IAISO_ERR_LEN, "provider 'auto+energy': %s unavailable (no hardware work counter)", WORK_COUNTER_NAME); return -1;
+        }
+        n++;
+        if (iaiso_hw_rapl_provider(&kids[n], NULL, NULL) == 0) n++;
+        else if (iaiso_hw_emi_provider(&kids[n], NULL, NULL) == 0) n++;   /* Windows package energy (WIN-D01) */
+        if (iaiso_hw_nvml_provider(&kids[n], NULL, -1, NULL) == 0) n++;
+        if (n < IAISO_HW_COMBO_MAX && iaiso_hw_amdsmi_provider(&kids[n], NULL, -1, NULL) == 0) n++;   /* GPU-D02 */
+        int32_t t;
+        if (iaiso_hw_thermal_max(NULL, &t) == 0) thermal = "";
+    } else {
+        char buf[1024];
+        snprintf(buf, sizeof buf, "%s", list);
+        /* F06 (verifier): no strtok here either; providers' own parsers must not be able to disturb the walk */
+        char *save = buf;
+        for (char *tok = next_tok(&save); tok; tok = next_tok(&save)) {
+            if (!strcmp(tok, "thermal")) { thermal = ""; continue; }
+            if (!strncmp(tok, "thermal:", 8)) { snprintf(therm_buf, sizeof therm_buf, "%s", tok + 8); thermal = therm_buf; continue; }
+            if (n == IAISO_HW_COMBO_MAX) { snprintf(e, IAISO_ERR_LEN, "combo: at most %d providers", IAISO_HW_COMBO_MAX); rc = -1; break; }
+            if (open_one(tok, &kids[n], e) != 0) { rc = -1; break; }
+            n++;
+        }
+        if (!rc && n == 0) { snprintf(e, IAISO_ERR_LEN, "combo: no provider listed"); rc = -1; }
+    }
+    if (!rc) rc = iaiso_hw_combo_provider(hw, kids, n, thermal, e);
+    if (rc) for (int i = 0; i < n; i++) if (kids[i].close) kids[i].close(&kids[i]);
+    return rc;
+}
+
 iaiso_handle *iaiso_capi_new(const char *logical_json, const char *physical_json, const char *provider,
                              const char *execution_id, int manual_clock, iaiso_capi_event_fn cb, void *cb_ctx,
                              char *err, size_t err_len) {
@@ -55,16 +141,14 @@ iaiso_handle *iaiso_capi_new(const char *logical_json, const char *physical_json
         if (cfg_from(physical_json, 1, &pc, e)) goto fail;
         const char *p = provider ? provider : "auto";
         int rc = -1;
-        if (!strncmp(p, "replay:", 7)) rc = iaiso_hw_replay_provider(&h->hw, p + 7);
-        else if (!strncmp(p, "simulated", 9)) rc = iaiso_hw_sim_provider(&h->hw, 1, 3.0);
-        else if (!strcmp(p, "perf")) rc = iaiso_hw_perf_provider(&h->hw);
-        else if (!strcmp(p, "timer")) rc = iaiso_hw_timer_provider(&h->hw);
-        else if (!strncmp(p, "resctrl:", 8)) rc = iaiso_hw_resctrl_provider(&h->hw, p + 8);
-        else if (!strcmp(p, "auto")) {
+        if (!strcmp(p, "auto+energy")) { if (open_combo(NULL, 1, &h->hw, e)) goto fail; rc = 0; }
+        else if (!strncmp(p, "combo:", 6)) { if (open_combo(p + 6, 0, &h->hw, e)) goto fail; rc = 0; }
+        else if (strcmp(p, "auto") != 0) { if (open_one(p, &h->hw, e)) goto fail; rc = 0; }
+        else {
             /* ARM-D09: auto must yield a provider with work counters. The timer alone adds no pressure, so a
              * silent fallback to it made Layer 0 look active while it could never act. */
-            rc = iaiso_hw_perf_provider(&h->hw);
-            if (rc) { snprintf(e, sizeof e, "provider 'auto': no hardware work counter available (perf denied or absent); "
+            rc = work_counter(&h->hw);
+            if (rc) { snprintf(e, sizeof e, "provider 'auto': no hardware work counter available (" WORK_COUNTER_NAME " denied or absent); "
                                             "choose 'timer', 'simulated', 'replay:<csv>' or 'resctrl:<dir>' explicitly"); goto fail; }
         }
         if (rc) { snprintf(e, sizeof e, "hardware provider '%s' unavailable", p); goto fail; }

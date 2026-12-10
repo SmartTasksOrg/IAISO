@@ -1,0 +1,36 @@
+{
+ "id": "eu-machinery-regulation-2023-1230",
+ "status": "draft",
+ "source": "Regulation (EU) 2023/1230, applies from 20 Jan 2027 (secondary summaries in the corpus: guidance/eu_machinery_regulation.md). Not reviewed by a notified body.",
+ "pressure": {
+  "escalation_threshold": 0.6,
+  "release_threshold": 0.85,
+  "post_release_lock": true,
+  "max_total_tool_calls": 200
+ },
+ "governor": {
+  "approval_ttl_seconds": 900
+ },
+ "evidence": [
+  {
+   "obligation": "Risk assessment covers software, data, connectivity and self-evolving behaviour affecting safety functions",
+   "mechanism": "IAIso governs AI-written programs before they are stored; it never starts programs or touches safety functions",
+   "test": "test_cnc::test_uploader_never_starts_programs"
+  },
+  {
+   "obligation": "Logging of interventions in safety-related software (industry reading, ABB)",
+   "mechanism": "AuditChain: program SHA-256, decision, approver, location",
+   "test": "test_cnc::test_upload_audit_records_hash_and_location"
+  },
+  {
+   "obligation": "Human oversight of AI-produced machine behaviour",
+   "mechanism": "intervention points (subprogram calls, incremental moves, machine faults) and digest-bound approvals",
+   "test": "test_cnc::test_escalation_on_calls_and_approval_bound_to_hash"
+  },
+  {
+   "obligation": "Protection against corruption (cybersecurity essential requirement)",
+   "mechanism": "hash-bound consent; checked bytes are sent bytes; program names cannot be paths",
+   "test": "test_cnc::test_token_bound_to_program_hash"
+  }
+ ]
+}

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "../src/internal.h"
 
@@ -186,6 +187,96 @@ static void test_governor_rejects_provider_without_work_counters(void) {
     CHECK(rc != 0 && strstr(err, "work counter"), "timer-only provider accepted for the physical channel (rc %d, %s)", rc, err);
 }
 
+/* HW-D04 (battle 2 round 6): the replay reader and sysfs counter reads accept only strict decimals. */
+static void test_strict_numbers(const char *fx) {
+    static const char *bad[] = {"replay_bad_negative.csv", "replay_bad_junk.csv", "replay_bad_nine_columns.csv",
+                                "replay_bad_overflow.csv", "replay_bad_space.csv"};
+    char path[1024];
+    iaiso_hw_provider p; iaiso_hw_snapshot s;
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        snprintf(path, sizeof path, "%s/%s", fx, bad[i]);
+        CHECK(iaiso_hw_replay_provider(&p, path) == 0, "cannot open %s", path);
+        CHECK(p.read(&p, &s) != 0, "malformed trace %s accepted (cycles %llu)", bad[i], (unsigned long long)s.cycles);
+        p.close(&p);
+    }
+    snprintf(path, sizeof path, "%s/replay_ok_long_comment_crlf.csv", fx);
+    CHECK(iaiso_hw_replay_provider(&p, path) == 0, "cannot open %s", path);
+    CHECK(p.read(&p, &s) == 0 && s.cycles == 2 && !(s.valid_mask & IAISO_HW_ENERGY), "a long comment broke the trace");
+    CHECK(p.read(&p, &s) == 0 && s.cycles == 4 && s.energy_uj == 500 && (s.valid_mask & IAISO_HW_ENERGY), "8-column line misread");
+    p.close(&p);
+    {   /* HW-D07: a 2 MiB comment is skipped without being buffered */
+        char big[] = "/tmp/iaiso_test_big_XXXXXX";
+        int gfd = mkstemp(big);
+        FILE *gf = gfd >= 0 ? fdopen(gfd, "wb") : NULL;
+        CHECK(gf != NULL, "cannot create a temporary trace");
+        if (gf) {
+            fputc('#', gf);
+            for (long i = 0; i < 2L * 1024 * 1024; i++) fputc('x', gf);
+            fputs("\n9,8,7,0,0,0,3\n", gf);
+            fclose(gf);
+            CHECK(iaiso_hw_replay_provider(&p, big) == 0, "cannot open %s", big);
+            CHECK(p.read(&p, &s) == 0 && s.cycles == 8, "a 2 MiB comment broke the trace");
+            p.close(&p);
+            remove(big);
+        }
+    }
+    /* HW-D05: CRLF written here, because the repository's .gitattributes (text=auto) normalises fixtures to LF */
+    char crlf[] = "/tmp/iaiso_test_crlf_XXXXXX";
+    int fd = mkstemp(crlf);
+    FILE *cf = fd >= 0 ? fdopen(fd, "wb") : NULL;
+    CHECK(cf != NULL, "cannot create a temporary CRLF trace");
+    if (cf) {
+        fputs("# windows line endings\r\n1,2,3,0,0,0,3\r\n2,4,6,0,0,0,67,500\r\n", cf);
+        fclose(cf);
+        CHECK(iaiso_hw_replay_provider(&p, crlf) == 0, "cannot open %s", crlf);
+        CHECK(p.read(&p, &s) == 0 && s.cycles == 2, "CRLF line misread");
+        CHECK(p.read(&p, &s) == 0 && s.energy_uj == 500, "CRLF 8-column line misread");
+        p.close(&p);
+        remove(crlf);
+    }
+    /* HW-D06 (round 7 verifier): out-of-range valid_mask and NUL bytes; written here because a NUL cannot live in a
+     * text fixture */
+    static const struct { const char *data; size_t len; const char *what; } bad_written[] = {
+        {"1,2,3,0,0,0,255\n", 16, "valid_mask 255"},
+        {"1,2,3,0,0,0,4294967296\n", 23, "valid_mask 2^32"},
+        {"1,2,3,4,5,6,7\0junk,-1", 22, "NUL then junk at end of file"},
+        {"1,2,3,0,0,0,64\n", 15, "energy bit with no energy column"},
+    };
+    for (size_t i = 0; i < sizeof bad_written / sizeof bad_written[0]; i++) {
+        char tmp[] = "/tmp/iaiso_test_bad_XXXXXX";
+        int bfd = mkstemp(tmp);
+        FILE *bf = bfd >= 0 ? fdopen(bfd, "wb") : NULL;
+        CHECK(bf != NULL, "cannot create a temporary trace");
+        if (!bf) continue;
+        fwrite(bad_written[i].data, 1, bad_written[i].len, bf);
+        fclose(bf);
+        CHECK(iaiso_hw_replay_provider(&p, tmp) == 0, "cannot open %s", tmp);
+        CHECK(p.read(&p, &s) != 0, "malformed trace accepted: %s", bad_written[i].what);
+        p.close(&p);
+        remove(tmp);
+    }
+#ifndef HW_D04_REPLAY_ONLY   /* defined only for the fail-before run on 0.2.0, which has no iaiso_read_u64_fp */
+    static const char *bad_counters[] = {"-1\n", "12abc\n", "Unavailable\n", "", " 5\n", "184467440737095516160\n"};
+    for (size_t i = 0; i < sizeof bad_counters / sizeof bad_counters[0]; i++) {
+        unsigned long long v = 0;
+        FILE *f = fmemopen((void *)bad_counters[i], strlen(bad_counters[i]) ? strlen(bad_counters[i]) : 1, "r");
+        CHECK(f && iaiso_read_u64_fp(f, &v) != 0, "counter text '%s' accepted as %llu", bad_counters[i], v);
+        if (f) fclose(f);
+    }
+    static const struct { const char *data; size_t len; } bad_bytes[] = {{"123\0-1 junk\n", 12}, {"5 \n", 3}, {"5\n\n", 3}, {"5\t", 2}};
+    for (size_t i = 0; i < sizeof bad_bytes / sizeof bad_bytes[0]; i++) {     /* HW-D06 */
+        unsigned long long w = 0;
+        FILE *bf = fmemopen((void *)bad_bytes[i].data, bad_bytes[i].len, "r");
+        CHECK(bf && iaiso_read_u64_fp(bf, &w) != 0, "counter bytes #%zu accepted as %llu", i, w);
+        if (bf) fclose(bf);
+    }
+    unsigned long long v = 0;
+    FILE *f = fmemopen((void *)"123456789\n", 10, "r");
+    CHECK(f && iaiso_read_u64_fp(f, &v) == 0 && v == 123456789ULL, "valid counter rejected");
+    if (f) fclose(f);
+#endif
+}
+
 int main(int argc, char **argv) {
     const char *fx = argc > 1 ? argv[1] : "tests/fixtures";
     test_g2_disabled_is_spec_engine();
@@ -197,6 +288,7 @@ int main(int argc, char **argv) {
     test_timer_kind();
     test_physical_channel_cools_down();
     test_governor_rejects_provider_without_work_counters();
+    test_strict_numbers(fx);
     printf("test_hw: %s (%d failure(s))\n", fails ? "FAILED" : "ok", fails);
     return fails ? 1 : 0;
 }

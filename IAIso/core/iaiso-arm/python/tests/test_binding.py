@@ -71,7 +71,7 @@ def test_layer0_through_binding(tmp_path):
         g.step(tokens=10)
     phys = [d for k, _, _, d in g.events if d.get("channel") == "physical"]
     assert phys and all(d["provider_kind"] == "simulated" for d in phys)
-    assert library_version()
+    assert library_version() == "0.3.0"     # REL-D01; 0.3.0 adds the Windows providers (B3 WIN-D01), snapshot ABI unchanged
 
 
 class _Measured:

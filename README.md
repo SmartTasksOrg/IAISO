@@ -11,7 +11,7 @@
 >
 > IAIso v5.0 is a **preview**. Here is what that means precisely, so nothing below is mistaken for a live deployment:
 >
-> - **The `core/` SDKs are real, tested code.** The Python SDK is published on PyPI; the other eight language SDKs build and pass their test suites from source in this repository. An experimental C99 port for the Arm stack, `core/iaiso-arm`, passes the same spec vectors on x86_64, on aarch64 under QEMU, and natively on Raspberry Pi 3, 4 and 5 (see [Arm support](#arm-support-experimental)). Claims in `core/` are backed by tests and a machine-checkable spec.
+> - **The `core/` SDKs are real, tested code.** The Python SDK is published on PyPI; the other eight language SDKs build and pass their test suites from source in this repository. An experimental C99 port, `core/iaiso-arm`, passes the same spec vectors on x86_64, on aarch64 under QEMU, and natively on Raspberry Pi 3, 4 and 5. Since 0.3.0 it also builds for Windows and reads energy from Intel and AMD CPUs and from NVIDIA and AMD GPUs. Those platforms are built and unit-tested, but none is validated on real hardware yet: that happens per machine through the fleet lab (see [Arm support](#arm-support-experimental) and [Beyond Arm](#beyond-arm-x86-windows-nvidia-amd-containers-experimental)). Claims in `core/` are backed by tests and a machine-checkable spec.
 > - **The platform integrations, industry solution packs, and SDK code snippets below are reference designs.** They show how IAIso *can* be wired into Shopify, Salesforce, WordPress, the cloud providers, and the orchestrators — the code is written against each platform's real extension points — but IAIso is **not installed on, endorsed by, or running in production on any of these platforms or on the thousands of sites that use them.** Packages like `@iaiso/shopify` are not published to any registry.
 > - **"Market share", "reach", and "adoption" figures describe the *platforms themselves*** (why each is a worthwhile integration target), **not IAIso's deployment or install base.** IAIso's install base is early.
 > - **Some features described historically here are not implemented.** "Back-propagation magnification" is a *design concept*, not shipping behavior — the reference engine has no magnification step and the `enable_backprop` flag is a no-op kept for compatibility (the SDK warns if you set it). Any benchmark percentages in older copy were illustrative and have been withdrawn.
@@ -107,7 +107,8 @@ IAIso v5.0 contains SDK source and integration designs for the world's most-used
 | **Ruby** | `iaiso-ruby` | from source: `IAIso/core/iaiso-ruby` | source only, not published |
 | **Rust** | `iaiso-rs` | from source: `IAIso/core/iaiso-rust` | source only, not published |
 | **Swift** | `IAIsoCore` | from source: `IAIso/core/iaiso-swift` | source only, not published |
-| **C99 (Arm stack)** | `iaiso-arm` (C library + `iaiso_arm` Python binding) | from source: `IAIso/core/iaiso-arm` (`make`) | source only, not published; experimental `0.1.0` |
+| **C99 (Arm, x86, Windows)** | `iaiso-arm` (C library + `iaiso_arm` Python binding) | from source: `IAIso/core/iaiso-arm` (`make`, `make windows-kit`, or CMake on Windows) | source only, not published; experimental `0.3.0` |
+| **Python (OT, CNC, agent frameworks, GPUs, inference servers, containers)** | `iaiso-integrations` | from source: `IAIso/core/iaiso-integrations` | source only, not published (do not install by name); experimental `0.2.0` |
 
 ### Arm support (experimental)
 
@@ -124,11 +125,55 @@ and binds the governor's configuration and jurisdiction profiles into a CCA atte
 | Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76) | 107/107 natively; `perf` cycles, instructions and backend stalls read as `measured` |
 | GitHub native Arm runner | set up to run on every pull request (`arm-port` job in `.github/workflows/ci.yml`); first results pending |
 
-Measured on a Raspberry Pi 5, one governed step costs about 5 µs (pressure engine 2.5 µs).
+Layer 0 is not Arm-only since 0.2.0: the same library reads energy through RAPL on Intel and AMD and through NVML on
+NVIDIA GPUs, so a step can cost joules as well as cycles (tested on fixtures and a stub library; no real RAPL host or
+GPU yet). Measured on a Raspberry Pi 5, one governed step costs about 5 µs (pressure engine 2.5 µs).
 **Not yet shown:** server-class Neoverse silicon, MPAM, CCA attestation, RS256 consent tokens, calibrated physical
 coefficients, and enforcement on real hardware. Each gate and its evidence is listed in
 [`RELEASE_GATES.md`](IAIso/core/iaiso-arm/docs/RELEASE_GATES.md); the board runs are in
 [`evidence/silicon/`](IAIso/core/iaiso-arm/evidence/silicon/2026-12-07-raspberry-pi/).
+
+### Beyond Arm: x86, Windows, NVIDIA, AMD, containers (experimental)
+
+The same governor runs where most local AI runs: x86 desktops and servers, Windows, NVIDIA and AMD GPUs, local model
+servers, containers and Kubernetes. Every reading keeps its label (`measured`, `simulated`, `replayed`,
+`emulated`). A platform counts as **validated** only when a signed fleet result from a real machine exists.
+
+| Platform | What reads it | Built and tested | Validated on real hardware |
+|---|---|---|---|
+| Linux x86 (Intel, AMD) | `perf` cycles; RAPL package energy; CPUID vendor and hypervisor | CI and every gate (13/13) | pending fleet results |
+| Windows x86_64 | QueryPerformanceCounter, `wincycles` (QueryProcessCycleTime), `emi` energy (Energy Meter Interface), BCryptGenRandom | cross-built with `-Werror`, static checks, Visual Studio CI job | **not yet run on Windows**; pending fleet results |
+| NVIDIA GPUs | NVML (`nvml`, loaded at run time; System32 or root-owned only); per-process energy attribution; vLLM and llama.cpp backpressure; consent-gated power cap (off by default) | stub-library tests | pending fleet results (RTX 8000, A4500, RTX 3090 with the energy counter; GTX 1080 Ti estimated from power) |
+| AMD GPUs | AMD SMI energy counter (Linux) | stub-library tests | **not validated**; Windows Radeon (ADLX) not built |
+| Containers, VMs, Kubernetes | cgroup v2, DRM fdinfo, Windows Job Objects, dcgm-exporter per pod, pod GPU allocations, hypervisor/container detection | fixtures, plus live reads in the battle's KVM guest | pending |
+
+**Fleet lab.** The SmartTasks Control Center (node agent 1.3.0) runs allowlisted IAIso jobs on your own Windows and
+Ubuntu machines: the Windows kit, probes, all gates, the integrations suite, a GPU probe and energy calibration.
+Machines opt in, requests come only from a paired Control Center and are signed, and results are signed and
+verified before they enter the hardware matrix. Guides:
+
+- [`iaiso-arm/docs/WINDOWS.md`](IAIso/core/iaiso-arm/docs/WINDOWS.md)
+- [`iaiso-arm/docs/FLEET_LAB.md`](IAIso/core/iaiso-arm/docs/FLEET_LAB.md)
+- [`iaiso-arm/docs/HARDWARE_MATRIX.md`](IAIso/core/iaiso-arm/docs/HARDWARE_MATRIX.md)
+- [`iaiso-integrations/docs/GPU.md`](IAIso/core/iaiso-integrations/docs/GPU.md)
+- [`iaiso-integrations/docs/CONTAINERS.md`](IAIso/core/iaiso-integrations/docs/CONTAINERS.md)
+
+### OT/SCADA, CNC machine tools and AI agent frameworks (experimental)
+
+[`IAIso/core/iaiso-integrations`](IAIso/core/iaiso-integrations/) governs the places agents act, with one decision
+path (allow, escalate, deny, locked), single-use approvals bound to the exact action, and a hash-chained audit:
+
+| Area | What is there | Proven on |
+|---|---|---|
+| OT/SCADA | conduit gateway for setpoint writes (bounds, step, rate, stale data locks, dry run by default); OPC UA and Modbus | asyncua and pymodbus simulators |
+| CNC | MTConnect and umati readers; NC program checks (ISO G-code, HEIDENHAIN Klartext subset); governed upload | simulators; HEIDENHAIN mapping unverified |
+| Agent frameworks | MCP governing gateway, LangGraph, CrewAI, AutoGen, AG2, OpenAI Agents SDK, Claude Agent SDK, SmartGate / SmartFabric / SmartAgency | each framework's real tool-call path at pinned versions; no live model |
+| GPUs and inference servers | NVML telemetry with labels, energy (counter or estimated), per-process attribution, thermal and energy-budget checks, consent-gated power cap; AMD SMI energy; vLLM and llama.cpp metrics as backpressure | stub NVML / AMD SMI libraries; local HTTP server; no real GPU yet |
+| Containers and Kubernetes | cgroup v2 throttling/memory/OOM, DRM fdinfo, Windows Job Objects, dcgm-exporter per-pod energy, pod GPU allocations | fixtures from the pinned kernel and DCGM docs; live cgroup read on a KVM guest |
+| Kits | read-only kits (code) for a PLC / OPC UA device and a HEIDENHAIN control; written procedures for an x86 box and an NVIDIA GPU (`iaiso-arm` probe and `tools/ci_run.sh`); a bundler that redacts results | ready to run; no site results yet |
+
+IAIso is not a safety function: interlocks, SIS, e-stop and safe torque off stay outside it. Release decision, gates
+and what is not proven: [`RELEASE_GATES.md`](IAIso/core/iaiso-integrations/docs/RELEASE_GATES.md).
 
 ### E-Commerce & CMS Platforms
 

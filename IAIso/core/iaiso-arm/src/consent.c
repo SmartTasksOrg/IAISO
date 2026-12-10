@@ -139,23 +139,26 @@ int iaiso_consent_issue(const uint8_t *key, size_t key_len, const char *issuer, 
     for (int i = 0; i < n_scopes; i++) if (!iaiso_scope_valid(scopes[i])) return -1;
     char payload[4096]; size_t pos = 0;
     char num[32];
-    int r = jw_raw(payload, sizeof payload, &pos, "{\"iss\":") | jw_str(payload, sizeof payload, &pos, issuer)
-          | jw_raw(payload, sizeof payload, &pos, ",\"sub\":") | jw_str(payload, sizeof payload, &pos, subject);
+    /* Every writer below advances `pos`, so the calls MUST run in order. Chain them with `||` (sequenced,
+     * left to right) and never with `|`: the order of `|` operands is unspecified, and MSVC /O2 evaluated them
+     * out of order, writing scrambled JSON that then failed "payload is not a JSON object" (PR #65 CI). */
+    int r = jw_raw(payload, sizeof payload, &pos, "{\"iss\":") || jw_str(payload, sizeof payload, &pos, issuer)
+          || jw_raw(payload, sizeof payload, &pos, ",\"sub\":") || jw_str(payload, sizeof payload, &pos, subject);
     snprintf(num, sizeof num, ",\"iat\":%lld", (long long)now); r |= jw_raw(payload, sizeof payload, &pos, num);
     snprintf(num, sizeof num, ",\"exp\":%lld", (long long)(now + ttl)); r |= jw_raw(payload, sizeof payload, &pos, num);
-    r |= jw_raw(payload, sizeof payload, &pos, ",\"jti\":") | jw_str(payload, sizeof payload, &pos, jti);
+    r |= jw_raw(payload, sizeof payload, &pos, ",\"jti\":") || jw_str(payload, sizeof payload, &pos, jti);
     r |= jw_raw(payload, sizeof payload, &pos, ",\"scopes\":[");
     for (int i = 0; i < n_scopes; i++) {
         if (i) r |= jw_raw(payload, sizeof payload, &pos, ",");
         r |= jw_str(payload, sizeof payload, &pos, scopes[i]);
     }
     r |= jw_raw(payload, sizeof payload, &pos, "]");
-    if (execution_id) r |= jw_raw(payload, sizeof payload, &pos, ",\"execution_id\":") | jw_str(payload, sizeof payload, &pos, execution_id);
+    if (execution_id) r |= jw_raw(payload, sizeof payload, &pos, ",\"execution_id\":") || jw_str(payload, sizeof payload, &pos, execution_id);
     if (metadata_json) {
         jarena a = {0}; char perr[64];
         jv *m = json_parse(&a, metadata_json, strlen(metadata_json), perr, sizeof perr);
         int okm = m && m->t == J_OBJ;
-        if (okm) r |= jw_raw(payload, sizeof payload, &pos, ",\"metadata\":") | jw_value(payload, sizeof payload, &pos, m);
+        if (okm) r |= jw_raw(payload, sizeof payload, &pos, ",\"metadata\":") || jw_value(payload, sizeof payload, &pos, m);
         json_free(&a);
         if (!okm) return -1;
     }
@@ -179,6 +182,12 @@ int iaiso_consent_issue(const uint8_t *key, size_t key_len, const char *issuer, 
 
 #if !defined(IAISO_FREESTANDING) && defined(__linux__)
 #include <sys/random.h>
+#elif !defined(IAISO_FREESTANDING) && defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <bcrypt.h>   /* WIN-D01: BCryptGenRandom, link bcrypt */
 #endif
 #include <stdio.h>
 
@@ -193,6 +202,9 @@ int iaiso_consent_generate_secret(uint8_t *out, size_t len) {
         got += (size_t)n;
     }
     return 0;
+#elif !defined(IAISO_FREESTANDING) && defined(_WIN32)
+    if (len > 0xFFFFFFFFu) return -1;
+    return BCryptGenRandom(NULL, out, (ULONG)len, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0 ? 0 : -1;
 #elif !defined(IAISO_FREESTANDING)
     FILE *f = fopen("/dev/urandom", "rb");
     if (!f) return -1;

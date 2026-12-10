@@ -108,6 +108,12 @@
       "name": "github.com/SmartTasksOrg/IAISO/IAIso/core/iaiso-go",
       "registered": false,
       "note": "the Go SDK module path (this repository); source only, no Go release tagged yet"
+    },
+    {
+      "registry": "pypi",
+      "name": "iaiso-integrations",
+      "registered": false,
+      "note": "IAIso/core/iaiso-integrations (battle 2); source only, not published. Install from the clone by path. Listed so the checker names it explicitly."
     }
   ],
   "third_party": {

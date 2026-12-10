@@ -29,20 +29,32 @@ cd "$PORT" || exit 2
 make clean > /dev/null 2>&1
 
 PARANOID="$(cat /proc/sys/kernel/perf_event_paranoid 2>/dev/null || echo unknown)"
-if [ "$MODE" = host ] && [ "$PARANOID" != unknown ] && [ "$PARANOID" -gt 1 ] 2>/dev/null; then
-    # perf counters at EL0 need perf_event_paranoid <= 2 (the port counts user space only); best effort, no prompt
+# B3 verifier F02: this script no longer changes kernel settings unless asked. CI runners (throwaway VMs) set
+# IAISO_CI_TUNE_PERF=1; anywhere else, including fleet-lab jobs (whose environment the node agent filters), the
+# setting is left alone and the perf gates simply report what this machine allows. When it is changed, it is put
+# back on exit.
+if [ "${IAISO_CI_TUNE_PERF:-0}" = 1 ] && [ "$MODE" = host ] && [ "$PARANOID" != unknown ] && [ "$PARANOID" -gt 1 ] 2>/dev/null; then
     # shellcheck disable=SC2024  # the log is ours; only sysctl needs root
-    sudo -n sysctl -qw kernel.perf_event_paranoid=1 >> "$LOG" 2>&1 && echo "perf_event_paranoid $PARANOID -> 1" >> "$LOG"
+    if sudo -n sysctl -qw kernel.perf_event_paranoid=1 >> "$LOG" 2>&1; then
+        echo "perf_event_paranoid $PARANOID -> 1 (IAISO_CI_TUNE_PERF=1; restored on exit)" >> "$LOG"
+        trap 'sudo -n sysctl -qw kernel.perf_event_paranoid="$PARANOID" >/dev/null 2>&1 || true' EXIT
+    fi
 fi
 
 AUTO="not run"
 if [ "$MODE" = host ]; then
     gate build make all
-    gate build_tests make build/host/test_core build/host/test_hw build/host/test_profile build/host/probe
+    gate build_tests make build/host/test_core build/host/test_hw build/host/test_profile build/host/probe build/host/test_win \
+        build/host/test_energy build/host/test_amd build/host/fake_nvml.so build/host/fake_nvml_old.so build/host/fake_nvml_impostor.so \
+        build/host/fake_amdsmi.so
     gate conformance ./build/host/conformance ../spec --json build/host/conformance.json
     gate test_core ./build/host/test_core
     gate test_hw ./build/host/test_hw tests/fixtures
     gate test_profile ./build/host/test_profile profiles
+    gate test_win ./build/host/test_win   # battle 3: EMI parser, Windows providers refused off Windows
+    # B3-CI-D01: the energy and AMD tests ran only inside `make test` and the sanitizer gate; now they are gates of their own
+    gate test_energy ./build/host/test_energy "$PWD/build/host/fake_nvml.so" "$PWD/build/host/fake_nvml_old.so" "$PWD/build/host/fake_nvml_impostor.so"
+    gate test_amd ./build/host/test_amd "$PWD/build/host/fake_amdsmi.so"
     ./build/host/probe > "$OUT/probe.json" 2>> "$LOG" || echo '{}' > "$OUT/probe.json"
     gate python_diff make test-python PYTHON="$PY"
     gate sanitize make sanitize
