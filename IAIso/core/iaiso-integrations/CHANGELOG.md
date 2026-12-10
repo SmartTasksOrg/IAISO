@@ -39,6 +39,14 @@ Battle 3, round 3 (decision GPU-D01). Every change a governed STAPP.
   - `gpu_allocations` from `kubectl get pods -A -o json` (init-container rule).
   - `inference.fetch_text` returns the raw metrics under the same fetch rules.
   - Tests: `test_containment.py`. Docs: `docs/CONTAINERS.md`.
+- Independent verifier (round 7), each with a test that failed first (`test_r7_verifier_b3.py`):
+  - F05: the actuator refuses a governor without a consent verifier, and GPU.md now builds one.
+  - F09: native sidecars count in pod GPU allocations.
+  - F10: the KV-cache gauge is the busiest engine's, not the sum over engines.
+  - F11: two actuators on one governor no longer refuse each other's GPUs.
+  - F13: `iaiso-gpu probe` records `platform_facts()`.
+  - F14: the Job Object structure sizes are asserted.
+  - F15: `__version__` and the README say 0.2.0.
 - Round 6 review: K8S-D03 hybrid hosts (Ubuntu 20.04, and this battle's KVM sandbox) mount cgroup v2 at
   `/sys/fs/cgroup/unified`; the reader looks there, and fields of controllers still on v1 stay `None`. The test
   failed before the fix; the live test now reads this sandbox's real cgroup.

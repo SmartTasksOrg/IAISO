@@ -47,6 +47,14 @@ int main(int argc, char **argv) {
     CHECK(iaiso_hw_amdsmi_provider(&p, lib, -1, err) != 0 && strstr(err, "energy counter"), "no counter: %s", err);
     unsetenv("IAISO_FAKE_AMDSMI_NOENERGY");
     CHECK(iaiso_hw_amdsmi_provider(&p, "/nonexistent/libamd_smi.so", -1, err) != 0 && strstr(err, "cannot load"), "missing: %s", err);
+    /* F07 (verifier): a read that fails part-way (GPU 1 unsupported once) must not lose GPU 0's energy */
+    CHECK(iaiso_hw_amdsmi_provider(&p, lib, -1, err) == 0 && p.read(&p, &a) == 0, "partial: %s", err);
+    setenv("IAISO_FAKE_AMDSMI_NOENERGY", "1", 1);
+    CHECK(p.read(&p, &b) != 0, "GPU 1 failing fails the read");
+    unsetenv("IAISO_FAKE_AMDSMI_NOENERGY");
+    CHECK(p.read(&p, &b) == 0 && iaiso_hw_delta(&a, &b, IAISO_HW_ENERGY) == 30850,
+          "no energy lost across a failed read: %llu (want 30850)", (unsigned long long)iaiso_hw_delta(&a, &b, IAISO_HW_ENERGY));
+    p.close(&p);
     /* fractional microjoules are carried, not dropped: 3 reads of 1000 x 15.3 */
     CHECK(iaiso_hw_amdsmi_provider(&p, lib, 0, err) == 0, "gpu0: %s", err);
     p.read(&p, &a); p.read(&p, &b); p.read(&p, &b); p.read(&p, &b);

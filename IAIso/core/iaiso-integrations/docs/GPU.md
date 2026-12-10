@@ -11,7 +11,7 @@ from iaiso_integrations.core.governor import SignalWatch
 from iaiso_integrations.gpu import NvmlBackend, GpuMonitor, thermal_power_check, energy_budget_check
 
 signals = SignalWatch(max_age_s=5)
-gov = ActionGovernor("exec-1", signals=signals)
+gov = ActionGovernor("exec-1", signals=signals, verifier=consent_verifier)   # an iaiso ConsentVerifier
 gpu = GpuMonitor(NvmlBackend(), signals=signals)        # watches gpu.0, gpu.1, ...
 gov.checks += [thermal_power_check(gpu, max_temp_c=83), energy_budget_check(gpu, budget_j=3.6e6)]  # 1 kWh
 # poll gpu.poll() every second from your loop; actions with signal_prefix="gpu" lock if a GPU stops reporting
@@ -38,6 +38,7 @@ act.set_limit(0, 220, agent_id="agent-1", token=consent_token)   # scope gpu.pow
 act.restore("operator-name")                             # every changed GPU back to its original limit
 ```
 
+- The governor must have a consent `verifier`; the actuator refuses one without it (otherwise no token is checked).
 - The limit must be within the board's NVML range.
 - Raising it above the board's default limit is an intervention point: a person approves that exact change.
 - The limit is read back after it is set.

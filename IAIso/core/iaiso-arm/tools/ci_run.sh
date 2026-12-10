@@ -29,10 +29,16 @@ cd "$PORT" || exit 2
 make clean > /dev/null 2>&1
 
 PARANOID="$(cat /proc/sys/kernel/perf_event_paranoid 2>/dev/null || echo unknown)"
-if [ "$MODE" = host ] && [ "$PARANOID" != unknown ] && [ "$PARANOID" -gt 1 ] 2>/dev/null; then
-    # perf counters at EL0 need perf_event_paranoid <= 2 (the port counts user space only); best effort, no prompt
+# B3 verifier F02: this script no longer changes kernel settings unless asked. CI runners (throwaway VMs) set
+# IAISO_CI_TUNE_PERF=1; anywhere else, including fleet-lab jobs (whose environment the node agent filters), the
+# setting is left alone and the perf gates simply report what this machine allows. When it is changed, it is put
+# back on exit.
+if [ "${IAISO_CI_TUNE_PERF:-0}" = 1 ] && [ "$MODE" = host ] && [ "$PARANOID" != unknown ] && [ "$PARANOID" -gt 1 ] 2>/dev/null; then
     # shellcheck disable=SC2024  # the log is ours; only sysctl needs root
-    sudo -n sysctl -qw kernel.perf_event_paranoid=1 >> "$LOG" 2>&1 && echo "perf_event_paranoid $PARANOID -> 1" >> "$LOG"
+    if sudo -n sysctl -qw kernel.perf_event_paranoid=1 >> "$LOG" 2>&1; then
+        echo "perf_event_paranoid $PARANOID -> 1 (IAISO_CI_TUNE_PERF=1; restored on exit)" >> "$LOG"
+        trap 'sudo -n sysctl -qw kernel.perf_event_paranoid="$PARANOID" >/dev/null 2>&1 || true' EXIT
+    fi
 fi
 
 AUTO="not run"

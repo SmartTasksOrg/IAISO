@@ -121,17 +121,20 @@ static int amd_read(iaiso_hw_provider *p, iaiso_hw_snapshot *s) {
     s->kind = (uint8_t)p->kind;
     s->ts_ns = iaiso_mono_ns();
     double add = 0.0;
+    uint64_t now[AMD_MAX_DEV];
+    float rnow[AMD_MAX_DEV];
+    /* read every GPU first and commit only when all succeeded, so a failed read loses no energy (verifier F07) */
     for (int i = 0; i < st->ndev; i++) {
-        uint64_t acc = 0, ts = 0;
-        float res = 0.0f;
-        if (st->energy(st->dev[i], &acc, &res, &ts) != 0) return -1;
-        if (!(res > 0.0f) || res > 1e6f) return -1;          /* a resolution AMD SMI would not report */
-        if (st->primed) {
-            if (acc < st->last[i]) return -1;              /* counter went backwards: fail, do not guess */
-            add += (double)(acc - st->last[i]) * (double)res;
-        }
-        st->last[i] = acc;
-        st->res_uj[i] = (double)res;
+        uint64_t ts = 0;
+        rnow[i] = 0.0f;
+        if (st->energy(st->dev[i], &now[i], &rnow[i], &ts) != 0) return -1;
+        if (!(rnow[i] > 0.0f) || rnow[i] > 1e6f) return -1;  /* a resolution AMD SMI would not report */
+        if (st->primed && now[i] < st->last[i]) return -1;  /* counter went backwards: fail, do not guess */
+    }
+    for (int i = 0; i < st->ndev; i++) {
+        if (st->primed) add += (double)(now[i] - st->last[i]) * (double)rnow[i];
+        st->last[i] = now[i];
+        st->res_uj[i] = (double)rnow[i];
     }
     st->primed = 1;
     add += st->carry_uj;

@@ -50,6 +50,16 @@ static void test_parser(void) {
     CHECK(iaiso_emi_parse_metadata(m, ml, 2, "*", &l, err) == 0 && l.n_selected == 3, "'*' selects all");
     CHECK(iaiso_emi_parse_metadata(m, ml, 2, "dram,pp0", &l, err) == 0 && l.n_selected == 2 && !l.selected[0], "substring list");
     CHECK(iaiso_emi_parse_metadata(m, ml, 2, "gpu", &l, err) != 0 && strstr(err, "no channel matches"), "no match: %s", err);
+    CHECK(iaiso_emi_parse_metadata(m, ml, 2, "dram+pp0", &l, err) == 0 && l.n_selected == 2, "'+' separates channels too");
+    {   /* F06 (verifier): the parser must not disturb a caller's strtok() walk (capi's combo list uses one) */
+        char list[] = "wincycles,emi:pkg,nvml,amdsmi";
+        int n = 0;
+        for (char *t = strtok(list, ","); t; t = strtok(NULL, ",")) {
+            n++;
+            if (!strncmp(t, "emi:", 4)) iaiso_emi_parse_metadata(m, ml, 2, t + 4, &l, err);
+        }
+        CHECK(n == 4, "caller's tokenizer kept its place across the EMI parser: %d of 4 tokens", n);
+    }
 
     /* measurement: PKG 7,500,000 pWh, PP0 5,000,000, DRAM 2,500,000 */
     iaiso_emi_parse_metadata(m, ml, 2, NULL, &l, err);
@@ -87,8 +97,14 @@ static void test_parser(void) {
     memset(m, 0, sizeof m);
     o = put32(m, 0, 0); o = put_wstr(m, o, "OEM", 16); o = put_wstr(m, o, "Model", 16); o = put16(m, o, 1);
     o = put16(m, o, 12); o = put_wstr(m, o, "Board", 6);
-    CHECK(iaiso_emi_parse_metadata(m, o, 1, NULL, &l, err) == 0 && l.channel_count == 1 && l.n_selected == 1 &&
+    CHECK(iaiso_emi_parse_metadata(m, o, 1, "*", &l, err) == 0 && l.channel_count == 1 && l.n_selected == 1 &&
           !strcmp(l.name[0], "Board"), "v1 parse: %s", err);
+    /* F08 (verifier): a v1 meter is held to the same default as v2 channels: no PKG/Package name, not used */
+    CHECK(iaiso_emi_parse_metadata(m, o, 1, NULL, &l, err) != 0 && strstr(err, "no channel matches"), "v1 Board refused by default: %s", err);
+    memset(m, 0, sizeof m);
+    o = put32(m, 0, 0); o = put_wstr(m, o, "OEM", 16); o = put_wstr(m, o, "Model", 16); o = put16(m, o, 1);
+    o = put16(m, o, 16); o = put_wstr(m, o, "CPU_PKG", 8);
+    CHECK(iaiso_emi_parse_metadata(m, o, 1, NULL, &l, err) == 0 && l.n_selected == 1, "v1 package meter accepted: %s", err);
     CHECK(iaiso_emi_parse_metadata(m, o, 1, "gpu", &l, err) != 0, "v1 filter that does not match is refused");
     CHECK(iaiso_emi_parse_metadata(m, 50, 1, NULL, &l, err) != 0, "v1 truncated");
 

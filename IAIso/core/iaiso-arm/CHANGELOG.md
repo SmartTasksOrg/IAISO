@@ -45,6 +45,17 @@
   is visibly the hypervisor's. Python `fabric.platform_posture()` and `fingerprint(..., platform=...)` describe CPU,
   accelerators, virtualisation, container and measured energy sources in `placement.l3_compute`. They never set
   `confidential_compute` or Layer 0. Tests: `test_amd` (hypervisor), `python/tests/test_platform_posture.py`.
+- Independent verifier (battle 3, round 7), all with tests that failed first:
+  - F02: `tools/ci_run.sh` changes `kernel.perf_event_paranoid` only with `IAISO_CI_TUNE_PERF=1` (set by the CI
+    job) and restores it on exit. The fleet job never changes it.
+  - F03: the Windows kit's `SHA256SUMS` covers every file (the spec vectors and profiles too), and
+    `Run-IaisoArmTests.ps1` refuses files that are not listed.
+  - F04: the runner writes its JSON without a BOM.
+  - F06: no `strtok` in `capi.c` or the EMI channel filter (a nested walk dropped combo children). EMI channel lists
+    also accept `+`.
+  - F07: `amdsmi` reads every GPU before committing, so a failed read loses no energy.
+  - F08: a v1 EMI meter is held to the same `PKG` default as v2 channels.
+  - Evidence of the sandbox fleet run is in `evidence/fleet/`.
 - Not yet proven: nothing in this release has run on a physical Windows machine inside the battle (Wine could not
   start in the build sandbox). EMI and NVML on Windows, and `amdsmi` on any Radeon, are unvalidated until a fleet
   result exists.

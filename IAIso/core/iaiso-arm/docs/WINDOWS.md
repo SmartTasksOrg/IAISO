@@ -58,8 +58,9 @@ With Visual Studio, `test_profile` is skipped (no `dirent.h`); the kit and MinGW
   counter on Windows without a kernel driver, so IPC and stall share stay empty.
 - **emi** reads the Energy Meter Interface devices that Windows exposes (on many Intel and some AMD systems the
   platform driver publishes RAPL-style channels). Energy is host-wide (threat AT15). Default channels are those
-  whose name contains `PKG`; use `emi:*` for every channel or `emi:pkg,dram` to choose. A device with no `PKG`
-  channel is refused by default rather than summing channels that may overlap.
+  whose name contains `PKG`, and a v1 meter is held to the same rule (its metered-hardware name). Use `emi:*` for
+  every channel, or `emi:pkg+dram` to choose; `,` also works, except inside a `combo:` list, whose own separator is
+  `,`. A device with no `PKG` channel is refused by default rather than summing channels that may overlap.
   Microsoft's documentation does not say which accounts may open the meter. The provider tries, and on failure
   returns the Windows error number (access denied is called out). Record whether an elevated prompt is needed per
   machine. Do not change device ACLs to make it work.

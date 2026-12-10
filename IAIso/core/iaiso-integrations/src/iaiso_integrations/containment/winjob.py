@@ -1,7 +1,8 @@
 """Windows Job Object accounting for this process (K8S-D01). Read-only: QueryInformationJobObject on the job this
 process belongs to (NULL handle = the calling process's job). A process in no job reports in_job False.
-Structures per the Windows SDK (JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_CPU_RATE_CONTROL_INFORMATION).
-Not executed in the battle (no Windows host); the layout is pinned by size checks on Windows."""
+Structures per the Windows SDK (JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, 48 bytes; JOBOBJECT_CPU_RATE_CONTROL_INFORMATION,
+8 bytes). Their sizes are asserted at import on every platform (ctypes lays them out the same way); job_info() itself
+was not executed in the battle (no Windows host)."""
 from __future__ import annotations
 
 import ctypes
@@ -22,6 +23,10 @@ class _BasicAccounting(ctypes.Structure):
 
 class _CpuRate(ctypes.Structure):
     _fields_ = [("ControlFlags", ctypes.c_uint32), ("Value", ctypes.c_uint32)]   # union: CpuRate | Weight | Min/Max
+
+
+BASIC_ACCOUNTING_SIZE, CPU_RATE_SIZE = ctypes.sizeof(_BasicAccounting), ctypes.sizeof(_CpuRate)
+assert BASIC_ACCOUNTING_SIZE == 48 and CPU_RATE_SIZE == 8, "Job Object structure layout changed"   # B3 verifier F14
 
 
 @dataclass(frozen=True)

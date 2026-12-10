@@ -48,8 +48,9 @@ def probe_amd(a) -> dict:
 
 
 def probe(a) -> dict:
+    from ..containment.platform import platform_facts
     out = {"schema": "iaiso-fleet-result/1", "suite": "iaiso-gpu-probe", "host": platform.node(),
-           "os": f"{platform.system()} {platform.release()}"}
+           "os": f"{platform.system()} {platform.release()}", "platform": platform_facts()}   # B3 verifier F13
     if not a.simulated:
         out["amd"] = probe_amd(a)
     try:

@@ -27,6 +27,25 @@ class MetricsError(RuntimeError):
     pass
 
 
+def parse_prometheus_max(text: str) -> dict[str, float]:
+    """{name: max over label sets}: the right aggregate for per-engine gauges such as KV-cache use (B3 verifier F10)."""
+    out: dict[str, float] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        m = _LINE.match(line)
+        if not m:
+            raise MetricsError(f"malformed metrics line: {line[:80]!r}")
+        try:
+            v = float(m.group(3))
+        except ValueError:
+            raise MetricsError(f"malformed value: {line[:80]!r}") from None
+        if math.isfinite(v):
+            out[m.group(1)] = max(out.get(m.group(1), v), v)
+    return out
+
+
 def parse_prometheus(text: str) -> dict[str, float]:
     """Prometheus text format to {name: sum over label sets}. Comments and HELP/TYPE lines are skipped; NaN and
     infinities are dropped; a malformed sample line raises (a corrupted scrape must not read as zero)."""
@@ -93,6 +112,9 @@ def fetch_text(url: str, *, timeout: float = 2.0, allow_public: bool = False) ->
     return body.decode("utf-8", errors="replace")
 
 
+_default_fetch_text = fetch_text   # InferenceMonitor's keyword parameter of the same name shadows it
+
+
 @dataclass(frozen=True)
 class ServerProfile:
     name: str
@@ -125,10 +147,15 @@ class InferenceMonitor:
     (server restart) re-baselines and is reported, not turned into negative tokens."""
 
     def __init__(self, url: str, profile: ServerProfile, *, signals: SignalWatch | None = None, signal: str | None = None,
-                 fetch: Callable[[str], dict[str, float]] | None = None, allow_public: bool = False):
+                 fetch: Callable[[str], dict[str, float]] | None = None, fetch_text: Callable[[str], str] | None = None,
+                 allow_public: bool = False):
+        """fetch_text (default: the LAN-only fetch) returns the metrics text: counters and queue gauges are summed over
+        label sets, the KV-cache gauge is the busiest engine's (max). fetch (summed dict) is kept for callers that
+        already aggregate."""
         self.url, self.profile, self.signals = url, profile, signals
         self.signal = signal or f"inference.{profile.name.replace('.', '')}"
-        self._fetch = fetch or (lambda u: fetch_metrics(u, allow_public=allow_public))
+        self._fetch = fetch
+        self._fetch_text = fetch_text or (lambda u: _default_fetch_text(u, allow_public=allow_public))
         self._base: tuple[float, float] | None = None
         self.latest: InferenceReading | None = None
         self.restarts = 0
@@ -137,7 +164,12 @@ class InferenceMonitor:
             signals.watch(self.signal)
 
     def poll(self) -> InferenceReading:
-        m = self._fetch(self.url)
+        if self._fetch is not None:
+            m = self._fetch(self.url)
+            peak = m
+        else:
+            text = self._fetch_text(self.url)
+            m, peak = parse_prometheus(text), parse_prometheus_max(text)
         p = self.profile
         if p.running not in m or p.prompt_tokens not in m or p.generated_tokens not in m:
             missing = [k for k in (p.running, p.prompt_tokens, p.generated_tokens) if k not in m]
@@ -152,7 +184,7 @@ class InferenceMonitor:
                     dp, dg = pt - self._base[0], gt - self._base[1]
             self._base = (pt, gt)
             r = InferenceReading(p.name, m[p.running], m.get(p.waiting) if p.waiting else None,
-                                 m.get(p.kv_usage) if p.kv_usage else None, dp, dg)
+                                 peak.get(p.kv_usage) if p.kv_usage else None, dp, dg)
             self.latest = r
         if self.signals is not None:
             self.signals.touch(self.signal)
@@ -180,5 +212,5 @@ def backpressure_check(monitor: InferenceMonitor, *, max_waiting: float = 8.0, k
     return inference_backpressure
 
 
-__all__ = ["MetricsError", "parse_prometheus", "fetch_metrics", "fetch_text", "ServerProfile", "VLLM", "LLAMACPP", "InferenceReading",
+__all__ = ["MetricsError", "parse_prometheus", "parse_prometheus_max", "fetch_metrics", "fetch_text", "ServerProfile", "VLLM", "LLAMACPP", "InferenceReading",
            "InferenceMonitor", "backpressure_check"]

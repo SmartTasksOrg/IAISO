@@ -228,6 +228,7 @@ jobs:
         env:
           FUZZ_SECONDS: '60'
           PYTHON: python
+          IAISO_CI_TUNE_PERF: '1'   # throwaway runner: ci_run.sh may lower perf_event_paranoid (restored on exit)
         run: bash IAIso/core/iaiso-arm/tools/ci_run.sh ${{ matrix.mode }} "$RUNNER_TEMP/iaiso-arm-ci"
       - name: Keep the evidence
         if: always()

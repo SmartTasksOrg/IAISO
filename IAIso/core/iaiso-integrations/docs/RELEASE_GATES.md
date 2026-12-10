@@ -1,4 +1,6 @@
-# iaiso-integrations 0.1.0: release gates
+# iaiso-integrations 0.1.0 and 0.2.0: release gates
+
+**Release decision (battle 3, round 7): ship 0.2.0 as experimental, source only; the GPU1, INF1 and K8S1 gates below were added for it, and an independent verifier's 7 integrations findings were fixed with tests (`test_r7_verifier_b3.py`).**
 
 **Release decision (battle 2, round 7): ship 0.1.0 as experimental, source only.** Every gate below passes on
 simulators and real framework call paths. Nothing has run against a real PLC, a real CNC control or a live model,

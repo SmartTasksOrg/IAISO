@@ -23,7 +23,7 @@ $log = Join-Path $OutDir "iaiso-arm-windows-$stamp.log"
 
 function Write-Log([string]$m) { $m | Tee-Object -FilePath $log -Append | Out-Host }
 
-# 1. integrity: every file listed in SHA256SUMS must match
+# 1. integrity: every file listed in SHA256SUMS must match, and no file may be missing from the list
 $sums = Join-Path $kit "SHA256SUMS"
 if (-not (Test-Path $sums)) { throw "SHA256SUMS missing in $kit" }
 $bad = @()
@@ -34,6 +34,12 @@ foreach ($line in Get-Content $sums) {
     if (-not (Test-Path $path)) { $bad += "$rel (missing)"; continue }
     $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()
     if ($got -ne $want) { $bad += "$rel (hash mismatch)" }
+}
+$listed = @{}
+foreach ($line in Get-Content $sums) { if ($line -match '^[0-9a-f]{64}\s+\*?(.+)$') { $listed[($Matches[1].Trim() -replace '\\', '/')] = $true } }
+foreach ($f in Get-ChildItem -LiteralPath $kit -Recurse -File) {
+    $rel = $f.FullName.Substring($kit.Length).TrimStart('\', '/') -replace '\\', '/'
+    if ($rel -ne "SHA256SUMS" -and -not $rel.StartsWith("results/") -and -not $listed.ContainsKey($rel)) { $bad += "$rel (not in SHA256SUMS)" }
 }
 if ($bad.Count) { throw "kit integrity check failed: $($bad -join ', ')" }
 Write-Log "kit integrity: ok"
@@ -92,6 +98,8 @@ $summary = [ordered]@{
     label_note = "Readings carry the library's own labels. Nothing here is a safety function."
 }
 $json = Join-Path $OutDir "iaiso-arm-windows-$stamp.json"
-$summary | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 -Path $json
+# B3 verifier F04: UTF-8 without a BOM (Windows PowerShell 5.1's Set-Content -Encoding UTF8 writes one, which JSON
+# readers reject)
+[System.IO.File]::WriteAllText($json, ($summary | ConvertTo-Json -Depth 8), (New-Object System.Text.UTF8Encoding $false))
 Write-Log "result: $json"
 if (-not $all) { exit 1 }

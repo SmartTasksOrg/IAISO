@@ -167,7 +167,7 @@ windows-kit: windows
 	cp -r $(SPEC)/. $(B)/windows/kit/spec/
 	cp profiles/*.json $(B)/windows/kit/profiles/
 	cp tools/windows/Run-IaisoArmTests.ps1 $(B)/windows/kit/
-	cd $(B)/windows/kit && sha256sum bin/* Run-IaisoArmTests.ps1 > SHA256SUMS
+	cd $(B)/windows/kit && find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS   # every file, spec and profiles too (B3 verifier F03)
 
 # Hardening (round 5): libFuzzer + ASan/UBSan on the parsers, TSan on concurrent verification, micro-benchmark
 fuzz:

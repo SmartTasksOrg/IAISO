@@ -18,21 +18,33 @@ def gpu_allocations(pods_json: str | dict) -> list[dict[str, Any]]:
         meta, spec, status = pod.get("metadata") or {}, pod.get("spec") or {}, pod.get("status") or {}
         if status.get("phase") in ("Succeeded", "Failed"):
             continue
-        app: dict[str, int] = {}
-        init: dict[str, int] = {}
-        for group, into, combine in ((spec.get("containers") or [], app, lambda a, b: a + b),
-                                     (spec.get("initContainers") or [], init, max)):
-            for c in group:
-                lim = ((c.get("resources") or {}).get("limits") or {})
-                for k, v in lim.items():
-                    if k.startswith(PREFIXES):
-                        try:
-                            n = int(str(v))
-                        except ValueError:
-                            raise ValueError(f"{meta.get('namespace')}/{meta.get('name')}: {k} limit {v!r} is not an integer") from None
-                        into[k] = combine(into.get(k, 0), n)
-        # Kubernetes' effective request: the larger of the biggest init container and the sum of the app containers
-        res = {k: max(app.get(k, 0), init.get(k, 0)) for k in set(app) | set(init)}
+        def gpus(c) -> dict[str, int]:
+            out_c = {}
+            for k, v in (((c.get("resources") or {}).get("limits") or {})).items():
+                if k.startswith(PREFIXES):
+                    try:
+                        out_c[k] = int(str(v))
+                    except ValueError:
+                        raise ValueError(f"{meta.get('namespace')}/{meta.get('name')}: {k} limit {v!r} is not an integer") from None
+            return out_c
+        # Kubernetes' effective request (with native sidecars, KEP-753; B3 verifier F09): each plain init container
+        # runs beside the sidecars started before it; app containers run beside all sidecars.
+        sidecars: dict[str, int] = {}
+        init_peak: dict[str, int] = {}
+        for c in spec.get("initContainers") or []:
+            g = gpus(c)
+            if c.get("restartPolicy") == "Always":
+                for k, n in g.items():
+                    sidecars[k] = sidecars.get(k, 0) + n
+            else:
+                for k in set(g) | set(sidecars):
+                    init_peak[k] = max(init_peak.get(k, 0), g.get(k, 0) + sidecars.get(k, 0))
+        app: dict[str, int] = dict(sidecars)
+        for c in spec.get("containers") or []:
+            for k, n in gpus(c).items():
+                app[k] = app.get(k, 0) + n
+        res = {k: max(app.get(k, 0), init_peak.get(k, 0)) for k in set(app) | set(init_peak)}
+        res = {k: v for k, v in res.items() if v}
         if res:
             out.append({"namespace": meta.get("namespace", ""), "pod": meta.get("name", ""), "node": spec.get("nodeName"),
                         "phase": status.get("phase"), "gpus": res})

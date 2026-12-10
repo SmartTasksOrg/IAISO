@@ -14,8 +14,9 @@ a VM or a cluster.
 | WSL2 | perf usually absent | absent | NVML through the WSL driver | not supported | as above, `wsl: true` |
 | Kubernetes pod | as for containers | as for containers | use DCGM exporter (below) | AMD device plugin + AMD SMI | per-pod energy from DCGM only when a GPU has one pod |
 
-`iaiso_hw_hypervisor` (C, probe output `hypervisor`) and `containment.platform_facts()` (container, VM, WSL,
-Kubernetes) are recorded in every fleet result and in the SmartFabric fingerprint (`fabric.platform_posture`). That
+`iaiso_hw_hypervisor` (C) appears in every probe and calibrate result. `containment.platform_facts()` (container,
+VM, WSL, Kubernetes) appears in every `iaiso-gpu probe` result. Both can feed the SmartFabric fingerprint
+(`fabric.platform_posture`). That
 fingerprint is descriptive: virtualisation never raises or lowers attestation.
 
 ## Signals for the governor

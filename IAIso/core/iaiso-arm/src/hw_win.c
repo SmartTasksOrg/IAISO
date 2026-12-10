@@ -57,15 +57,25 @@ static int ci_contains(const char *hay, const char *needle) {
     return 0;
 }
 
-/* filter: NULL or "" = channels containing "PKG"; "*" = every channel; otherwise comma-separated substrings
- * (case-insensitive) and a channel is selected when it contains any of them. */
+/* filter: NULL or "" = names containing "PKG" (not "Package": Intel names every channel RAPL_Package0_*); "*" = every channel; otherwise substrings
+ * (case-insensitive) separated by ',' or '+' ('+' inside a combo list, whose own separator is ','), and a channel
+ * is selected when it contains any of them. No strtok: callers (capi's combo list) may be in their own strtok
+ * walk (verifier F06). */
 static int channel_selected(const char *name, const char *filter) {
     if (!filter || !filter[0]) return ci_contains(name, "PKG");
     if (!strcmp(filter, "*")) return 1;
-    char buf[256];
-    snprintf(buf, sizeof buf, "%s", filter);
-    for (char *t = strtok(buf, ","); t; t = strtok(NULL, ","))
-        if (t[0] && ci_contains(name, t)) return 1;
+    const char *p = filter;
+    while (*p) {
+        size_t n = strcspn(p, ",+");
+        if (n > 0 && n < 64) {
+            char tok[64];
+            memcpy(tok, p, n);
+            tok[n] = 0;
+            if (ci_contains(name, tok)) return 1;
+        }
+        p += n;
+        if (*p) p++;
+    }
     return 0;
 }
 
@@ -80,8 +90,9 @@ int iaiso_emi_parse_metadata(const uint8_t *meta, size_t len, int version, const
         if ((size_t)EMI_V1_NAME_SIZE_OFF + 2 + ns > len) { snprintf(err, IAISO_ERR_LEN, "emi: v1 name runs past the buffer"); return -1; }
         out->channel_count = 1;
         name_ascii(meta + EMI_V1_NAME_SIZE_OFF + 2, ns, out->name[0], sizeof out->name[0]);
-        /* a v1 device is one meter: it is used when the filter selects its metered-hardware name, or by default */
-        out->selected[0] = (!filter || !filter[0] || !strcmp(filter, "*")) ? 1 : (unsigned char)channel_selected(out->name[0], filter);
+        /* a v1 device is one meter, held to the same rule as v2 channels (verifier F08): by default only a package
+         * meter is used, so a DRAM or board meter is never added to package energy */
+        out->selected[0] = (unsigned char)channel_selected(out->name[0], filter);
         out->n_selected = out->selected[0];
     } else if (version == 2) {
         if (len < EMI_V2_CHANNELS_OFF) { snprintf(err, IAISO_ERR_LEN, "emi: v2 metadata too short (%zu bytes)", len); return -1; }

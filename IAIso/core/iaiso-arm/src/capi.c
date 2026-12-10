@@ -71,6 +71,16 @@ static int open_one(const char *p, iaiso_hw_provider *hw, char *e) {
     return rc;
 }
 
+/* Reentrant split on ',' (empty items skipped); *save advances through the caller's buffer. */
+static char *next_tok(char **save) {
+    char *p = *save;
+    while (p && *p == ',') p++;
+    if (!p || !*p) { *save = p; return NULL; }
+    char *e = strchr(p, ',');
+    if (e) { *e = 0; *save = e + 1; } else *save = p + strlen(p);
+    return p;
+}
+
 /* The hardware work counter 'auto' requires: perf_event on Linux, QueryProcessCycleTime on Windows (WIN-D01). */
 #if defined(_WIN32)
 #define WORK_COUNTER_NAME "wincycles"
@@ -101,7 +111,9 @@ static int open_combo(const char *list, int auto_energy, iaiso_hw_provider *hw, 
     } else {
         char buf[1024];
         snprintf(buf, sizeof buf, "%s", list);
-        for (char *tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
+        /* F06 (verifier): no strtok here either; providers' own parsers must not be able to disturb the walk */
+        char *save = buf;
+        for (char *tok = next_tok(&save); tok; tok = next_tok(&save)) {
             if (!strcmp(tok, "thermal")) { thermal = ""; continue; }
             if (!strncmp(tok, "thermal:", 8)) { snprintf(therm_buf, sizeof therm_buf, "%s", tok + 8); thermal = therm_buf; continue; }
             if (n == IAISO_HW_COMBO_MAX) { snprintf(e, IAISO_ERR_LEN, "combo: at most %d providers", IAISO_HW_COMBO_MAX); rc = -1; break; }

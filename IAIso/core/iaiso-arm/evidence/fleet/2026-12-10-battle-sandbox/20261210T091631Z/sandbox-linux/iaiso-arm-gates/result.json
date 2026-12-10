@@ -1,0 +1,23 @@
+{
+ "run_id": "20261210T091631Z-d047deae",
+ "job": "iaiso-arm-gates",
+ "node": "sandbox-linux",
+ "os": "linux",
+ "state": "done",
+ "started": 1796894191.5109463,
+ "src_commit": "71d5fa6560c6fad9682bcea8fa8d0c81299ce389",
+ "exit": 0,
+ "ok": true,
+ "why": "",
+ "finished": 1796894339.2210045,
+ "files": {
+  "bench.json": "4a723a565373c00eae3b72fa8ce2b7951ded5dab5a734c6f48e10d6b5045fa39",
+  "conformance.json": "f70a1e56a9dc78b31409d85f87ed68ee9cdf657914e543d348c6468adc2a519e",
+  "output.log": "8b711c6d28e02bf9e75e2dc9bba3db389662644e8a8aa9b7fd3572d777df6b3e",
+  "probe.json": "aedc6fbaf3994df804954f897b42ab784162e39557331ae3f9800047fdebad7b",
+  "results.json": "f0a269773fe5a0e1ceda815a3f1bcb2f90f0fbe124a82c0b49d7c1cb8f86bcb7",
+  "run.log": "6f2754261f023ac38a9116859684621776820483a42c1fd8a963cf4e0199356e",
+  "summary.md": "6cee6b18ed12234cdba2a9b5642a1ee22c7585cfdc8443c263bd7241f96324d3"
+ },
+ "tail": "[build] pass\n[build_tests] pass\n[conformance] pass\n[test_core] pass\n[test_hw] pass\n[test_profile] pass\n[test_win] pass\n[test_energy] pass\n[test_amd] pass\n[python_diff] pass\n[sanitize] pass\n[tsan] pass\n[fuzz] pass\n### iaiso-arm: x86_64 native\n\nCPU implementer `None` part `None` \u00b7 virtualization `docker` \u00b7 Ubuntu 24.04.5 LTS\n\n| gate | result |\n|---|---|\n| build | pass |\n| build_tests | pass |\n| conformance | pass |\n| test_core | pass |\n| test_hw | pass |\n| test_profile | pass |\n| test_win | pass |\n| test_energy | pass |\n| test_amd | pass |\n| python_diff | pass |\n| sanitize | pass |\n| tsan | pass |\n| fuzz | pass |\n\nConformance: **107/107** \u00b7 gate failures: **0**\n\nProviders: `monotonic-clock` measured \u00b7 unavailable: perf, resctrl, rapl, nvml, wincycles, emi, amdsmi\nGovernor `provider=\"auto\"`: `refused: provider 'auto': no hardware work counter available (perf denied or absent); choose 'timer', 'simulated', 'replay:<csv>' or 'resctrl:<dir>' explicitly`\nBench (one run, this runner only): engine step 1.58 \u00b5s \u00b7 governor step 3.34 \u00b5s \u00b7 HS256 verify 2.99 \u00b5s\n\n"
+}

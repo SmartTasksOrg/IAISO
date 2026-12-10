@@ -1,4 +1,4 @@
-# iaiso-integrations (experimental, 0.1.0)
+# iaiso-integrations (experimental, 0.2.0)
 
 IAIso governance for the places AI agents act: **OT/SCADA control systems**, **CNC machine tools**, and **AI agent
 frameworks**. One action governor decides every governed action the same way, whether it is a setpoint write, an
@@ -55,7 +55,7 @@ python -m iaiso_integrations.ot.demo        # tank + pump over OPC UA; ends with
 ## Tests
 
 ```bash
-cd IAIso/core/iaiso-integrations && PYTHONPATH=src python -m pytest -q tests          # 262 tests (1 skips without cgroup v2), including hypothesis fuzzing
+cd IAIso/core/iaiso-integrations && PYTHONPATH=src python -m pytest -q tests          # 269 tests (1 skips without cgroup v2), including hypothesis fuzzing
 PYTHONPATH=src python -m pytest -q tests_crewai                                      # in a separate environment with [crewai]
 ```
 
@@ -63,6 +63,6 @@ CI runs both (`.github/workflows/ci.yml`, job `integrations`) with the pinned ve
 
 ## Status
 
-Experimental 0.1.0; release decision, gates and not-proven list in [docs/RELEASE_GATES.md](docs/RELEASE_GATES.md). Tested here against simulators only (OPC UA via asyncua, Modbus via pymodbus, both on localhost).
+Experimental 0.2.0 (0.1.0 in battle 2; GPU, inference and containment added in battle 3); release decision, gates and not-proven list in [docs/RELEASE_GATES.md](docs/RELEASE_GATES.md). Tested here against simulators only (OPC UA via asyncua, Modbus via pymodbus, both on localhost).
 Not proven: any real PLC or RTU, DNP3, IEC 61850, OPC UA security modes against a real server, any real CNC control
 (HEIDENHAIN mapping unverified, Klartext subset unconfirmed), the draft compliance profiles (no assessor has reviewed them).

@@ -27,6 +27,9 @@ class PowerLimitActuator:
     def __init__(self, backend: GpuBackend, governor: ActionGovernor, node: str):
         if getattr(backend, "label", "") == "replayed":
             raise ValueError("a replayed trace cannot be actuated")
+        if getattr(governor, "verifier", None) is None:   # B3 verifier F05: without one, consent is never checked
+            raise ValueError("the GPU actuator needs an ActionGovernor with a consent verifier (verifier=...); "
+                             "without one any agent could change power limits")
         self.backend, self.gov, self.node = backend, governor, scope_segment(node)
         self.devices = {d.index: d for d in backend.devices()}
         self._enabled_by: str | None = None
@@ -59,8 +62,8 @@ class PowerLimitActuator:
 
     # ---------------------------------------------------------------- the governed change
     def _range_check(self, action: Action) -> CheckResult:
-        if action.kind != "gpu.power_limit":
-            return CheckResult()
+        if action.kind != "gpu.power_limit" or not action.target.startswith(f"{self.node}/"):
+            return CheckResult()   # another node's actuator on the same governor judges its own GPUs (F11)
         i, mw = action.args.get("index"), action.args.get("milliwatts")
         dev = self.devices.get(i)
         if dev is None or dev.uuid != action.args.get("uuid"):
