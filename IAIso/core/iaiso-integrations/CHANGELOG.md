@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.0 (experimental)
+
+Battle 3, round 3 (decision GPU-D01). Every change a governed STAPP.
+
+- `gpu`: NVML binding over ctypes (no pynvml dependency). It loads `libnvidia-ml.so.1`, or `nvml.dll` from System32
+  only. An explicit library path must be absolute. Readings are `measured` only from a root-owned library (Linux) or
+  one in System32 / `DriverStore\FileRepository` (Windows, same rule as iaiso-arm WIN-D03). A stub library is
+  always `simulated`.
+- Backends: `NvmlBackend`, plus `SimulatedBackend` (RTX 8000, A4500, RTX 3090 and GTX 1080 Ti presets) and the
+  strict `ReplayBackend`, both labelled. `GpuMonitor` reports energy quality as `counter`, or as `estimated`
+  (a trapezoid over power samples) on GPUs without the energy counter. Per-process energy is split by SM
+  utilisation and labelled an estimate. A failed poll leaves the GPU's signal stale, which locks watched actions.
+- Checks: `thermal_power_check` adds risk, and escalates at the temperature limit; `energy_budget_check` denies
+  once a budget is spent.
+- `PowerLimitActuator`: off until an operator enables it. Scope is `gpu.power_limit.<node>.gpu<i>`. The limit
+  must be inside the board's range, and raising it above the default needs a person's approval. The limit is read
+  back after setting, and `restore(operator)` undoes changes. Probing with out-of-scope tokens locks the agent.
+- `iaiso-gpu probe|watch` (read-only, JSON for the fleet lab).
+- `inference`: vLLM and llama.cpp Prometheus metrics. The parser is strict (malformed lines raise) and the fetch
+  is LAN-only with no redirects. `InferenceMonitor` re-baselines its token deltas when the server restarts.
+  `backpressure_check` adds risk from the waiting queue and escalates when the KV cache is full.
+- Tests: `test_gpu.py` and `test_inference.py`. They use a C stub NVML built at test time and a real local HTTP
+  server.
+- Not proven: no physical GPU, driver or model server was used. MIG, vGPU and NVML process utilisation on
+  Windows (WDDM) are unvalidated until fleet results exist.
+
 ## 0.1.0 (experimental)
 
 First release, built in battle 2 (rounds 1-7, every change a governed STAPP). See `docs/RELEASE_GATES.md` for the

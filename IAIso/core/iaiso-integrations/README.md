@@ -39,6 +39,8 @@ to install exactly what the test suite ran against. CrewAI needs its own environ
 | `iaiso_integrations.ot` | `ConduitGateway`: the AI zone's only write path into a control zone; OPC UA and Modbus adapters; one-way publisher; simulated plant; lab demo | [docs/OT.md](docs/OT.md) |
 | `iaiso_integrations.cnc` | MTConnect and umati readers; governed NC program upload (ISO G-code and HEIDENHAIN Klartext checks, hash-bound consent and approvals, DNC share and OPC UA FileSystem transports); HEIDENHAIN mapping template (unverified) | [docs/CNC.md](docs/CNC.md) |
 | `iaiso_integrations.agents` | `ToolGate` and adapters: MCP governing gateway, LangGraph, CrewAI, AutoGen, AG2, OpenAI Agents SDK, Claude Agent SDK hooks, SmartGate / SmartFabric / SmartAgency | [docs/AGENTS.md](docs/AGENTS.md) |
+| `iaiso_integrations.gpu` | NVIDIA GPUs through NVML (ctypes, loaded at run time): labelled telemetry, energy from the counter or estimated from power (GTX 1080 Ti), per-process energy attribution, thermal/power and energy-budget checks, a consent-gated power-limit actuator (off by default); `iaiso-gpu probe` | [docs/GPU.md](docs/GPU.md) |
+| `iaiso_integrations.inference` | vLLM and llama.cpp `/metrics` as signals: queue and KV-cache backpressure, token deltas, stale metrics lock (LAN-only fetch, no redirects) | [docs/GPU.md](docs/GPU.md#inference-servers) |
 | `iaiso_integrations.kits` | read-only kits for your own equipment (`ot_kit`, `cnc_kit`) and `bundle` (packages a results folder: redacts hosts, IPs, users; refuses keys) | [docs/KITS.md](docs/KITS.md) |
 
 Threats, mitigations and the tests that prove them: [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
@@ -52,7 +54,7 @@ python -m iaiso_integrations.ot.demo        # tank + pump over OPC UA; ends with
 ## Tests
 
 ```bash
-cd IAIso/core/iaiso-integrations && PYTHONPATH=src python -m pytest -q tests          # 184 tests, including hypothesis fuzzing
+cd IAIso/core/iaiso-integrations && PYTHONPATH=src python -m pytest -q tests          # 235 tests, including hypothesis fuzzing
 PYTHONPATH=src python -m pytest -q tests_crewai                                      # in a separate environment with [crewai]
 ```
 

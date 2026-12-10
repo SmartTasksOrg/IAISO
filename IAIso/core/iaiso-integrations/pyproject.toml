@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "iaiso-integrations"
-version = "0.1.0"
-description = "IAIso governance for OT/SCADA conduits, CNC machine tools and AI agent frameworks (experimental)"
+version = "0.2.0"
+description = "IAIso governance for OT/SCADA conduits, CNC machine tools, AI agent frameworks, NVIDIA GPUs and local inference servers (experimental)"
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
@@ -26,6 +26,7 @@ test = ["pytest>=7.4", "pytest-asyncio>=0.23", "hypothesis>=6.100"]
 
 [project.scripts]
 iaiso-audit = "iaiso_integrations.core.audit:main"
+iaiso-gpu = "iaiso_integrations.gpu.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

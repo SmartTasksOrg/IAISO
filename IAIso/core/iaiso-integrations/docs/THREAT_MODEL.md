@@ -45,6 +45,11 @@ to them (a deployment rule the code cannot enforce).
 | TI-18 | Plant-side compromise (PLC firmware, OPC UA server) | out of scope; use OPC UA SignAndEncrypt with certificates, IEC 62443 zones and conduits | `docs/OT.md` deployment checklist |
 | TI-19 | Claude Agent SDK: an escalation is released by host code, not a person | escalate maps to the host's "ask" (prompt or `can_use_tool`; `allowed_tools`/`bypassPermissions` skip it); recorded as `released_by: host-permission-flow` (AG-D07); use `escalate_as="deny"` where the host auto-allows | `test_ag_d04_*` |
 | TI-20 | A test gate that cannot fail | CI test step runs with `bash` and `pipefail` (CI-D01) | `.github/workflows/ci.yml` job `integrations` (the failing-before demonstration is in the battle 2 proof-of-work package, not in this repository) |
+| TI-21 | Impostor NVML library makes simulated readings pass as measured | load from the driver's location only (System32 on Windows); explicit paths must be absolute; `measured` only from a root-owned library (Linux) or System32 / DriverStore (Windows); a stub is always `simulated` (GPU-D01, WIN-D03) | `test_nvml_binding_reads_and_labels_stub`, `test_windows_trust_rule_matches_c` |
+| TI-22 | An agent changes a GPU's power limit | actuator off by default; operator enable; consent scope per node and GPU; board range; raising above the default needs a person; read-back; restore; probing locks the agent | `test_actuator_*`, `test_probing_the_actuator_locks_the_agent` |
+| TI-23 | A GPU or model server stops reporting and the agent runs unwatched | per-GPU and per-server signals in `SignalWatch`; a failed poll leaves them stale and watched actions lock | `test_failed_poll_goes_stale_and_locks`, `test_backpressure_escalates_and_stale_locks` |
+| TI-24 | The metrics fetch is turned into SSRF or follows a redirect off the LAN | loopback and private hosts only unless allowed; no credentials, no redirects, no proxy; timeout and size cap | `test_fetch_refuses_urls`, `test_fetch_from_local_server_and_no_redirects` |
+| TI-25 | Host-wide GPU energy blamed on one agent (noisy neighbour) | per-process attribution is labelled an estimate; budgets can use the agent's own PIDs; device totals stated as host-wide | `docs/GPU.md` |
 
 ## Not proven
 
