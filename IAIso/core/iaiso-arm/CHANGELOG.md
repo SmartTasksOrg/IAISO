@@ -37,6 +37,9 @@
   Arm Linux; the probe prints both. Tests: `test_amd` against `tests/stubs/fake_amdsmi.c`, in `make test`,
   `make sanitize` and the Windows kit. Windows Radeon through ADLX is not built: the pinned SDK files lack `ADLX.h`
   and the init helper, so it could not even be compile-checked.
+- Fleet lab (battle 3, round 5, FLT-D01): `tools/calibrate.c` (`make build/host/calibrate`; `calibrate.exe` in the
+  Windows kit) measures idle and load watts and dynamic joules per gigacycle for each energy source, with labels.
+  It is run by the Control Center fleet job `iaiso-energy-calibration`. See `docs/FLEET_LAB.md`.
 - Not yet proven: nothing in this release has run on a physical Windows machine inside the battle (Wine could not
   start in the build sandbox). EMI and NVML on Windows, and `amdsmi` on any Radeon, are unvalidated until a fleet
   result exists.

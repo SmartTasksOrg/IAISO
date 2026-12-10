@@ -52,6 +52,10 @@ $(B)/host/test_hw: tests/test_hw.c $(B)/host/libiaiso_arm.a
 $(B)/host/probe: tools/probe.c $(B)/host/libiaiso_arm.a
 	$(CC) $(CFLAGS) $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
 
+# fleet job iaiso-energy-calibration (battle 3 round 5): joules per gigacycle per energy source
+$(B)/host/calibrate: tools/calibrate.c $(B)/host/libiaiso_arm.a
+	$(CC) $(CFLAGS) $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
+
 $(B)/host/fake_nvml.so: tests/stubs/fake_nvml.c
 	@mkdir -p $(B)/host
 	$(CC) -O2 -shared -fPIC $< -o $@
@@ -150,10 +154,13 @@ $(B)/windows/%.exe: tests/%.c $(CORE) $(HW) include/iaiso_arm.h
 $(B)/windows/probe.exe: tools/probe.c $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/windows
 	$(WINCC) $(WINFLAGS) $(INC) -static $< $(CORE) $(HW) $(WINLIBS) -o $@
+$(B)/windows/calibrate.exe: tools/calibrate.c $(CORE) $(HW) include/iaiso_arm.h
+	@mkdir -p $(B)/windows
+	$(WINCC) $(WINFLAGS) $(INC) -static $< $(CORE) $(HW) $(WINLIBS) -o $@
 $(B)/windows/iaiso_arm.dll: $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/windows
 	$(WINCC) $(WINFLAGS) $(INC) -shared $(CORE) $(HW) $(WINLIBS) -o $@
-windows: $(addprefix $(B)/windows/,$(addsuffix .exe,$(WINTESTS))) $(B)/windows/probe.exe $(B)/windows/iaiso_arm.dll
+windows: $(addprefix $(B)/windows/,$(addsuffix .exe,$(WINTESTS))) $(B)/windows/probe.exe $(B)/windows/calibrate.exe $(B)/windows/iaiso_arm.dll
 windows-kit: windows
 	@rm -rf $(B)/windows/kit && mkdir -p $(B)/windows/kit/bin $(B)/windows/kit/spec $(B)/windows/kit/profiles
 	cp $(B)/windows/*.exe $(B)/windows/iaiso_arm.dll $(B)/windows/kit/bin/

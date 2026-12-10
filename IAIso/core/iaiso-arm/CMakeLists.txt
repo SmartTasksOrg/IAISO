@@ -51,6 +51,8 @@ foreach(t conformance test_core test_win)
 endforeach()
 add_executable(probe tools/probe.c)
 target_link_libraries(probe PRIVATE iaiso_arm_static)
+add_executable(calibrate tools/calibrate.c)
+target_link_libraries(calibrate PRIVATE iaiso_arm_static)
 
 add_test(NAME conformance COMMAND conformance ${IAISO_SPEC_DIR})
 add_test(NAME test_core COMMAND test_core)
