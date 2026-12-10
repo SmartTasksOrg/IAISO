@@ -39,6 +39,9 @@ Battle 3, round 3 (decision GPU-D01). Every change a governed STAPP.
   - `gpu_allocations` from `kubectl get pods -A -o json` (init-container rule).
   - `inference.fetch_text` returns the raw metrics under the same fetch rules.
   - Tests: `test_containment.py`. Docs: `docs/CONTAINERS.md`.
+- Round 6 review: K8S-D03 hybrid hosts (Ubuntu 20.04, and this battle's KVM sandbox) mount cgroup v2 at
+  `/sys/fs/cgroup/unified`; the reader looks there, and fields of controllers still on v1 stay `None`. The test
+  failed before the fix; the live test now reads this sandbox's real cgroup.
 - Round 4 review: GPU-D06 an NVIDIA and an AMD monitor in one process both watched `gpu.<i>`, so a healthy AMD GPU kept
   a dead NVIDIA GPU looking fresh. AMD now uses `amdgpu.<i>`, and a monitor refuses signal names that are already
   watched (`SignalWatch.watching`). The test failed before the fix.

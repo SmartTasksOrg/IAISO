@@ -73,6 +73,8 @@ class CgroupV2:
             if ".." in rel.split("/"):
                 raise CgroupError("refusing a cgroup path with '..'")
             cgroup_dir = root / rel
+            if not (cgroup_dir / "cgroup.controllers").is_file() and (root / "unified" / rel / "cgroup.controllers").is_file():
+                cgroup_dir = root / "unified" / rel   # K8S-D03: hybrid hosts mount v2 here; v1 controllers stay v1
         self.dir = Path(cgroup_dir)
         if not (self.dir / "cgroup.controllers").is_file():
             raise CgroupError(f"{self.dir} is not a cgroup v2 directory")

@@ -80,6 +80,19 @@ def test_cgroup_v1_and_traversal_refused(tmp_path):
         CgroupV2(root=tmp_path, proc_self_cgroup=p)
 
 
+def test_hybrid_hierarchy_found_under_unified(tmp_path):
+    """K8S-D03: hybrid hosts (Ubuntu 20.04, this battle's sandbox) mount cgroup v2 at /sys/fs/cgroup/unified."""
+    d = tmp_path / "sys/fs/cgroup/unified/user.slice"
+    d.mkdir(parents=True)
+    (d / "cgroup.controllers").write_text("\n")                        # no controllers delegated to v2
+    (tmp_path / "sys/fs/cgroup/cpu").mkdir()                            # v1 controllers live beside it
+    p = tmp_path / "c"
+    p.write_text("4:memory:/user.slice\n0::/user.slice\n")
+    cg = CgroupV2(root=tmp_path / "sys/fs/cgroup", proc_self_cgroup=p)
+    r = cg.read()
+    assert cg.dir == d and r.cpu_quota_cores is None and r.usage_usec is None and r.memory_max is None
+
+
 def test_live_cgroup_if_present():
     try:
         cg = CgroupV2()

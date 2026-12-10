@@ -27,7 +27,7 @@ gov.checks.append(cgroup_check(cg))                 # throttling and memory risk
 dcgm = DcgmMonitor("http://10.0.0.5:9400/metrics", signals=signals)   # dcgm-exporter, LAN only
 ```
 
-- **cgroup v2.** Reads `cpu.max`, `cpu.stat`, `memory.current`/`max`/`events`, `pids`. Parsing is strict: a
+- **cgroup v2.** Finds the v2 hierarchy on unified hosts and under `/sys/fs/cgroup/unified` on hybrid ones. Reads `cpu.max`, `cpu.stat`, `memory.current`/`max`/`events`, `pids`. Parsing is strict: a
   malformed file raises, it is never read as "no pressure".
 - **DRM fdinfo.** Per-process GPU engine time for amdgpu, i915, xe and other drivers that implement
   `drm-usage-stats`. Clients are de-duplicated by (pdev, client id). Processes of other users are skipped and
@@ -52,6 +52,6 @@ dcgm = DcgmMonitor("http://10.0.0.5:9400/metrics", signals=signals)   # dcgm-exp
 
 ## Not proven
 
-- No real cluster, DCGM exporter, container runtime or hypervisor other than this battle's own KVM guest (which
-  runs cgroup v1, so the live cgroup v2 test was skipped there) was used. Fixtures follow the pinned
+- No real cluster, DCGM exporter, container runtime or hypervisor was used other than this battle's own KVM guest.
+  That guest is a hybrid cgroup host, and its v2 hierarchy was read live; only `usage_usec` exists there. Fixtures follow the pinned
   `cgroup-v2.rst`, `drm-usage-stats.rst` and dcgm-exporter `default-counters.csv`.
