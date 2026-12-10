@@ -84,6 +84,10 @@ int main(int argc, char **argv) {
     js(vendor);
     printf(",\"cpu_brand\":");
     js(brand);
+    char hv[16];
+    int virt = iaiso_hw_hypervisor(hv);
+    printf(",\"hypervisor\":");
+    if (virt == 1) js(hv); else printf("null");
     printf(",\"idle_s\":%.3f,\"load_s\":%.3f,\"work_counter\":", ti, tl);
     if (wok) { js(work.name); printf(",\"work_kind\":\"%s\",\"cycles\":%llu", kn(work.kind), cyc); }
     else { printf("null,\"work_why\":"); js(err); }

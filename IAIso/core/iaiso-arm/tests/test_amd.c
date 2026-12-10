@@ -18,6 +18,13 @@ int main(int argc, char **argv) {
     CHECK(brand[0] != ' ' && (!brand[0] || brand[strlen(brand) - 1] != ' '), "brand trimmed: '%s'", brand);
 #endif
     printf("cpu: %s / %s\n", vendor, brand);
+    char hv[16];
+    int virt = iaiso_hw_hypervisor(hv);
+#if defined(__x86_64__) || defined(__i386__)
+    CHECK(virt == 0 || virt == 1, "hypervisor check answers on x86: %d", virt);
+    CHECK(virt == 0 ? !strcmp(hv, "none") : hv[0] != 0, "hypervisor name: %s", hv);
+#endif
+    printf("hypervisor: %d %s\n", virt, hv);
     iaiso_hw_provider p;
     iaiso_hw_snapshot a, b;
 #if defined(__linux__)

@@ -50,6 +50,9 @@ to them (a deployment rule the code cannot enforce).
 | TI-23 | A GPU or model server stops reporting and the agent runs unwatched | per-GPU and per-server signals in `SignalWatch`; a failed poll leaves them stale and watched actions lock | `test_failed_poll_goes_stale_and_locks`, `test_backpressure_escalates_and_stale_locks` |
 | TI-24 | The metrics fetch is turned into SSRF or follows a redirect off the LAN | loopback and private hosts only unless allowed; no credentials, no redirects, no proxy; timeout and size cap | `test_fetch_refuses_urls`, `test_fetch_from_local_server_and_no_redirects` |
 | TI-25 | Host-wide GPU energy blamed on one agent (noisy neighbour) | per-process attribution is labelled an estimate; budgets can use the agent's own PIDs; device totals stated as host-wide | `docs/GPU.md` |
+| TI-26 | A container or VM reading is taken for a bare-metal measurement | probe `hypervisor`, `platform_facts`, fingerprint `l3_compute.virtualized`; documented per environment; posture never raises attestation | `test_platform_facts_from_fixture_root`, `test_posture_cannot_raise_attestation` |
+| TI-27 | A shared GPU's energy is blamed on one pod | DCGM per-pod energy only when a GPU has exactly one pod; shared GPUs are listed, not split | `test_dcgm_pod_energy_and_shared_gpus` |
+| TI-28 | A corrupted cgroup file reads as no pressure | strict parsing raises; a missing reading leaves the signal stale (fail closed) | `test_cgroup_strict`, `test_cgroup_check_throttling_memory_and_oom` |
 
 ## Not proven
 

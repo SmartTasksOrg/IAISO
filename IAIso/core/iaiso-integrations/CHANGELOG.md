@@ -28,6 +28,17 @@ Battle 3, round 3 (decision GPU-D01). Every change a governed STAPP.
   The same trust labels apply, and the test stub is always `simulated`. The actuator refuses AMD GPUs (no power
   limits exposed). `iaiso-gpu probe` adds an `amd` section with `validated_on_hardware: false`. Tests in
   `test_amd.py` run against `tests/stubs/fake_amdsmi.c`.
+- `containment` (round 6, K8S-D01/D02), read-only:
+  - cgroup v2 reader with strict parsing and `cgroup_check` (throttling, memory and pids risk; a new OOM kill
+    escalates); cgroup v1 is refused.
+  - DRM fdinfo per-process GPU engine time (`drm-usage-stats`), with clients de-duplicated.
+  - Windows Job Object accounting and CPU rate decoding.
+  - `platform_facts` (container, VM, WSL, Kubernetes).
+  - `DcgmMonitor`: dcgm-exporter, both metric generations and units; per-pod energy only for GPUs with one pod;
+    re-baselines after a driver reload.
+  - `gpu_allocations` from `kubectl get pods -A -o json` (init-container rule).
+  - `inference.fetch_text` returns the raw metrics under the same fetch rules.
+  - Tests: `test_containment.py`. Docs: `docs/CONTAINERS.md`.
 - Round 4 review: GPU-D06 an NVIDIA and an AMD monitor in one process both watched `gpu.<i>`, so a healthy AMD GPU kept
   a dead NVIDIA GPU looking fresh. AMD now uses `amdgpu.<i>`, and a monitor refuses signal names that are already
   watched (`SignalWatch.watching`). The test failed before the fix.

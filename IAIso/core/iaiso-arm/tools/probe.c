@@ -35,6 +35,10 @@ int main(int argc, char **argv) {
     json_str(vendor);
     printf(",\"cpu_brand\":");
     json_str(brand);
+    char hv[16];
+    int virt = iaiso_hw_hypervisor(hv);
+    printf(",\"hypervisor\":");
+    if (virt == 1) json_str(hv); else printf(virt == 0 ? "null" : "\"unknown\"");
     printf(",\"arch\":\"%s\",\"providers\":[",
 #if defined(__aarch64__) || defined(_M_ARM64)
            "aarch64"

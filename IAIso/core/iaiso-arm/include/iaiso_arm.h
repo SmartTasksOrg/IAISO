@@ -265,6 +265,8 @@ int iaiso_hw_emi_provider(iaiso_hw_provider *p, const char *channels, char *err)
 int iaiso_hw_amdsmi_provider(iaiso_hw_provider *p, const char *lib_path, int device_index, char *err);
 /* CPU vendor ("GenuineIntel", "AuthenticAMD", "arm-impl-0x41") and brand string for fleet records; 0 ok, -1 unknown. */
 int iaiso_hw_cpu_info(char vendor[16], char brand[64]);
+/* Hypervisor check (round 6, K8S-D02): 1 virtualised (signature in name), 0 bare metal, -1 unknown (not x86). */
+int iaiso_hw_hypervisor(char name[16]);
 
 /* Physical-channel metadata (IPC, backend-stall share) for the "complexity signature" (ARM-R08: metadata only). */
 typedef struct {

@@ -67,6 +67,11 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def fetch_metrics(url: str, *, timeout: float = 2.0, allow_public: bool = False) -> dict[str, float]:
+    return parse_prometheus(fetch_text(url, timeout=timeout, allow_public=allow_public))
+
+
+def fetch_text(url: str, *, timeout: float = 2.0, allow_public: bool = False) -> str:
+    """The raw metrics text, under the same rules as fetch_metrics (LAN only, no redirects, size cap)."""
     u = urllib.parse.urlsplit(url)
     if u.scheme not in ("http", "https") or not u.hostname or u.username or u.password:
         raise MetricsError("metrics URL must be http(s)://host:port/path without credentials")
@@ -85,7 +90,7 @@ def fetch_metrics(url: str, *, timeout: float = 2.0, allow_public: bool = False)
         raise MetricsError(f"cannot read {url}: {type(e).__name__}: {e}") from None
     if len(body) > MAX_BYTES:
         raise MetricsError("metrics body too large")
-    return parse_prometheus(body.decode("utf-8", errors="replace"))
+    return body.decode("utf-8", errors="replace")
 
 
 @dataclass(frozen=True)
@@ -175,5 +180,5 @@ def backpressure_check(monitor: InferenceMonitor, *, max_waiting: float = 8.0, k
     return inference_backpressure
 
 
-__all__ = ["MetricsError", "parse_prometheus", "fetch_metrics", "ServerProfile", "VLLM", "LLAMACPP", "InferenceReading",
+__all__ = ["MetricsError", "parse_prometheus", "fetch_metrics", "fetch_text", "ServerProfile", "VLLM", "LLAMACPP", "InferenceReading",
            "InferenceMonitor", "backpressure_check"]

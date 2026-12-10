@@ -40,6 +40,11 @@
 - Fleet lab (battle 3, round 5, FLT-D01): `tools/calibrate.c` (`make build/host/calibrate`; `calibrate.exe` in the
   Windows kit) measures idle and load watts and dynamic joules per gigacycle for each energy source, with labels.
   It is run by the Control Center fleet job `iaiso-energy-calibration`. See `docs/FLEET_LAB.md`.
+- Containers and VMs (battle 3, round 6, K8S-D02): `iaiso_hw_hypervisor` reads CPUID's hypervisor bit and
+  signature (KVM, Hyper-V, VMware, Xen, QEMU TCG). The probe and `calibrate` print it, so a `measured` reading in a VM
+  is visibly the hypervisor's. Python `fabric.platform_posture()` and `fingerprint(..., platform=...)` describe CPU,
+  accelerators, virtualisation, container and measured energy sources in `placement.l3_compute`. They never set
+  `confidential_compute` or Layer 0. Tests: `test_amd` (hypervisor), `python/tests/test_platform_posture.py`.
 - Not yet proven: nothing in this release has run on a physical Windows machine inside the battle (Wine could not
   start in the build sandbox). EMI and NVML on Windows, and `amdsmi` on any Radeon, are unvalidated until a fleet
   result exists.
