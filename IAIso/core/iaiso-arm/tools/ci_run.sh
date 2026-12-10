@@ -38,11 +38,12 @@ fi
 AUTO="not run"
 if [ "$MODE" = host ]; then
     gate build make all
-    gate build_tests make build/host/test_core build/host/test_hw build/host/test_profile build/host/probe
+    gate build_tests make build/host/test_core build/host/test_hw build/host/test_profile build/host/probe build/host/test_win
     gate conformance ./build/host/conformance ../spec --json build/host/conformance.json
     gate test_core ./build/host/test_core
     gate test_hw ./build/host/test_hw tests/fixtures
     gate test_profile ./build/host/test_profile profiles
+    gate test_win ./build/host/test_win   # battle 3: EMI parser, Windows providers refused off Windows
     ./build/host/probe > "$OUT/probe.json" 2>> "$LOG" || echo '{}' > "$OUT/probe.json"
     gate python_diff make test-python PYTHON="$PY"
     gate sanitize make sanitize

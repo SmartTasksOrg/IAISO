@@ -179,6 +179,12 @@ int iaiso_consent_issue(const uint8_t *key, size_t key_len, const char *issuer, 
 
 #if !defined(IAISO_FREESTANDING) && defined(__linux__)
 #include <sys/random.h>
+#elif !defined(IAISO_FREESTANDING) && defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <bcrypt.h>   /* WIN-D01: BCryptGenRandom, link bcrypt */
 #endif
 #include <stdio.h>
 
@@ -193,6 +199,9 @@ int iaiso_consent_generate_secret(uint8_t *out, size_t len) {
         got += (size_t)n;
     }
     return 0;
+#elif !defined(IAISO_FREESTANDING) && defined(_WIN32)
+    if (len > 0xFFFFFFFFu) return -1;
+    return BCryptGenRandom(NULL, out, (ULONG)len, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0 ? 0 : -1;
 #elif !defined(IAISO_FREESTANDING)
     FILE *f = fopen("/dev/urandom", "rb");
     if (!f) return -1;

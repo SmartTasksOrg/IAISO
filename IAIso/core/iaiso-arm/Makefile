@@ -5,6 +5,8 @@
 #   make test-qemu  run the aarch64 build under qemu-aarch64 (EMULATED, not silicon)
 #   make freestanding  compile the core with -ffreestanding for aarch64 (firmware/RTOS check, objects only)
 #   make sanitize   ASan + UBSan host build and run
+#   make windows    cross-build x86_64 Windows binaries (DLL, conformance, tests, probe) with $(WINCC) (0.3.0)
+#   make windows-kit  windows + the spec vectors and a PowerShell runner in build/windows/kit (copy to a Windows PC)
 SPEC    ?= ../spec
 CC      ?= cc
 CROSS   ?= aarch64-linux-gnu-
@@ -12,7 +14,7 @@ QEMU    ?= qemu-aarch64-static
 CFLAGS  ?= -std=c99 -O2 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -D_POSIX_C_SOURCE=200809L
 INC      = -Iinclude
 CORE     = src/json.c src/crypto.c src/pressure.c src/consent.c src/policy.c
-HW       = $(wildcard src/hw.c src/hw_energy.c src/governor.c src/attest.c src/profile.c src/capi.c)
+HW       = $(wildcard src/hw.c src/hw_energy.c src/hw_win.c src/governor.c src/attest.c src/profile.c src/capi.c)
 LDLIBS   = -lm -ldl
 B        = build
 
@@ -61,13 +63,16 @@ $(B)/host/fake_nvml_impostor.so: tests/stubs/fake_nvml.c
 	$(CC) -O2 -shared -fPIC -DIMPOSTOR $< -o $@
 $(B)/host/test_energy: tests/test_energy.c $(B)/host/libiaiso_arm.a
 	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
+$(B)/host/test_win: tests/test_win.c $(B)/host/libiaiso_arm.a
+	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
 
-test: $(B)/host/conformance $(B)/host/test_core $(B)/host/test_hw $(B)/host/test_profile $(B)/host/probe $(B)/host/test_energy $(B)/host/fake_nvml.so $(B)/host/fake_nvml_old.so $(B)/host/fake_nvml_impostor.so
+test: $(B)/host/conformance $(B)/host/test_core $(B)/host/test_hw $(B)/host/test_profile $(B)/host/probe $(B)/host/test_energy $(B)/host/test_win $(B)/host/fake_nvml.so $(B)/host/fake_nvml_old.so $(B)/host/fake_nvml_impostor.so
 	./$(B)/host/conformance $(SPEC) --json $(B)/host/conformance.json
 	./$(B)/host/test_core
 	./$(B)/host/test_hw tests/fixtures
 	./$(B)/host/test_profile profiles
 	./$(B)/host/probe
+	./$(B)/host/test_win
 	./$(B)/host/test_energy $(CURDIR)/$(B)/host/fake_nvml.so $(CURDIR)/$(B)/host/fake_nvml_old.so $(CURDIR)/$(B)/host/fake_nvml_impostor.so
 	@if [ "$$(id -u)" = 0 ] && command -v runuser >/dev/null && runuser -u nobody -- test -x $(CURDIR)/$(B)/host/test_energy; then \
 	  echo "test_energy again as nobody (root bypasses file modes; this covers the RAPL permission-denied path)"; \
@@ -119,6 +124,33 @@ sanitize:
 	  tests/test_energy.c $(CORE) $(HW) $(LDLIBS) -o $(B)/san/test_energy
 	$(MAKE) -s $(B)/host/fake_nvml.so $(B)/host/fake_nvml_old.so $(B)/host/fake_nvml_impostor.so
 	./$(B)/san/test_energy $(CURDIR)/$(B)/host/fake_nvml.so $(CURDIR)/$(B)/host/fake_nvml_old.so $(CURDIR)/$(B)/host/fake_nvml_impostor.so
+	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
+	  tests/test_win.c $(CORE) $(HW) $(LDLIBS) -o $(B)/san/test_win
+	./$(B)/san/test_win
+
+# Windows (battle 3, WIN-D01). Any MinGW-w64 C compiler works; `zig cc -target x86_64-windows-gnu` is what CI and the
+# battle used (WINCC="python -m ziglang cc -target x86_64-windows-gnu"). Static, so the binaries need no MinGW DLLs.
+WINCC   ?= x86_64-w64-mingw32-gcc
+WINLIBS  = -lbcrypt -lsetupapi
+WINFLAGS = -std=c99 -O2 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -Werror
+WINTESTS = conformance test_core test_profile test_win
+$(B)/windows/%.exe: tests/%.c $(CORE) $(HW) include/iaiso_arm.h
+	@mkdir -p $(B)/windows
+	$(WINCC) $(WINFLAGS) -Wno-conversion $(INC) -static $< $(CORE) $(HW) $(WINLIBS) -o $@
+$(B)/windows/probe.exe: tools/probe.c $(CORE) $(HW) include/iaiso_arm.h
+	@mkdir -p $(B)/windows
+	$(WINCC) $(WINFLAGS) $(INC) -static $< $(CORE) $(HW) $(WINLIBS) -o $@
+$(B)/windows/iaiso_arm.dll: $(CORE) $(HW) include/iaiso_arm.h
+	@mkdir -p $(B)/windows
+	$(WINCC) $(WINFLAGS) $(INC) -shared $(CORE) $(HW) $(WINLIBS) -o $@
+windows: $(addprefix $(B)/windows/,$(addsuffix .exe,$(WINTESTS))) $(B)/windows/probe.exe $(B)/windows/iaiso_arm.dll
+windows-kit: windows
+	@rm -rf $(B)/windows/kit && mkdir -p $(B)/windows/kit/bin $(B)/windows/kit/spec $(B)/windows/kit/profiles
+	cp $(B)/windows/*.exe $(B)/windows/iaiso_arm.dll $(B)/windows/kit/bin/
+	cp -r $(SPEC)/. $(B)/windows/kit/spec/
+	cp profiles/*.json $(B)/windows/kit/profiles/
+	cp tools/windows/Run-IaisoArmTests.ps1 $(B)/windows/kit/
+	cd $(B)/windows/kit && sha256sum bin/* Run-IaisoArmTests.ps1 > SHA256SUMS
 
 # Hardening (round 5): libFuzzer + ASan/UBSan on the parsers, TSan on concurrent verification, micro-benchmark
 fuzz:
@@ -146,4 +178,4 @@ bench-qemu:
 clean:
 	rm -rf $(B)
 
-.PHONY: all test test-python fuzz tsan bench bench-qemu aarch64 test-qemu freestanding sanitize clean
+.PHONY: all test test-python fuzz tsan bench bench-qemu aarch64 test-qemu freestanding sanitize clean windows windows-kit

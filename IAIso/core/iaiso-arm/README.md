@@ -1,6 +1,6 @@
 # iaiso-arm
 
-IAIso for the Arm stack, in C99. Status: **0.2.0, experimental.**
+IAIso for the Arm stack, in C99, with Layer 0 providers for x86 Linux and Windows. Status: **0.3.0, experimental.**
 
 It has two halves:
 
@@ -174,6 +174,24 @@ Sub-zones, `intel-rapl-mmio` and `psys` zones are skipped so energy is not count
 backwards without a known range fails the read, and three failed reads lock Layer 0. On most kernels RAPL is
 readable by root only; see [`docs/HARDWARE_KITS.md`](docs/HARDWARE_KITS.md) for the trade-off before granting
 access.
+
+### Windows (0.3.0)
+
+The same library builds for x86_64 Windows: `make windows-kit` (cross-build with MinGW-w64 or `zig cc`) or CMake on
+the machine itself (see [`docs/WINDOWS.md`](docs/WINDOWS.md)).
+
+| Provider string | Source | Counts as work | Label |
+|---|---|---|---|
+| `timer` | QueryPerformanceCounter | no (a clock is not work) | `measured` |
+| `wincycles` | QueryProcessCycleTime: cycles of every thread in this process, user + kernel | cycles | `measured` |
+| `emi` / `emi:<channels>` | Energy Meter Interface (`GUID_DEVICE_ENERGY_METER`), v1/v2; default channels `*PKG*`, `*` for all | energy (joules) | `measured`, or an error that names why |
+| `nvml` / `nvml:<gpu-index>` | `nvml.dll` from System32 only | energy (joules) | `measured` only when loaded from System32 |
+| `auto` / `auto+energy` | `wincycles`, plus EMI and NVML where present | union | the least trustworthy child's label |
+
+`wincycles` counts cycles, not instructions, and has no stall counter, so the IPC and stall-share signature fields
+stay empty on Windows. EMI energy is host-wide like RAPL (threat AT15). Status: built and unit-tested in CI; EMI,
+NVML and the cycle counter are validated per machine by the fleet lab, and none were run on physical Windows
+hardware during the battle.
 
 ## Upper layers: binding, fleet, organisation, jurisdiction
 

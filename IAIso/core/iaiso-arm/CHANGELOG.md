@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.0 (experimental)
+
+- Windows Layer 0 (battle 3, round 2, decision WIN-D01). The library, the conformance runner, `test_core`,
+  `test_profile`, `test_win` and the probe build for x86_64 Windows. Providers on Windows: `timer` is
+  QueryPerformanceCounter (`qpc-timer`); `wincycles` (QueryProcessCycleTime, CPU cycles charged to this process,
+  user + kernel) is the work counter that `auto` and `auto+energy` use; `emi` / `emi:<channels>` reads package
+  energy from the Windows Energy Meter Interface (v1 and v2 devices, picowatt-hours converted to microjoules,
+  default channels are those named `*PKG*` so core and package channels are not double counted); `nvml` loads
+  `nvml.dll` from System32 only (LOAD_LIBRARY_SEARCH_SYSTEM32) and labels it `measured` only when it lives directly in
+  the system directory. HS256 secrets come from BCryptGenRandom; the wall clock from GetSystemTimePreciseAsFileTime.
+- The EMI documentation does not say which callers may open the meter. The provider tries and reports the Windows
+  error (for example access denied) instead of guessing; the fleet lab records the answer per machine.
+- Build: `make windows` / `make windows-kit` (MinGW-w64 or `zig cc`, warnings are errors, static executables, a
+  DLL exporting the flat C API) and a `CMakeLists.txt` for native Visual Studio or MinGW builds. The kit carries
+  `SHA256SUMS` and `Run-IaisoArmTests.ps1`, which checks the hashes, runs every test and writes one JSON result.
+- Tests: `test_win` (EMI buffer parser against synthetic v1/v2 buffers, unit conversion, channel selection,
+  malformed input; on Windows the QPC timer, wincycles, CSPRNG, `auto`, EMI and NVML) runs in `make test` and
+  `make sanitize`; compile-time asserts pin the parser's offsets to the SDK `emi.h`. Python: the binding looks for
+  `iaiso_arm.dll` on Windows and skips a relative `IAISO_ARM_LIB` (it would resolve against the current directory);
+  `test_windows_loader.py`.
+- CI: `arm-port-windows` builds with Visual Studio on a hosted Windows runner and runs the vectors and `test_win`;
+  `arm-port-windows-kit` keeps the cross-built kit as an artifact.
+- Not yet proven: nothing in this release has run on a physical Windows machine inside the battle (Wine could not
+  start in the build sandbox). EMI and NVML on Windows are unvalidated until a fleet result exists.
+
 ## 0.2.0 (experimental)
 
 - Round 6 hardening (battle 2): HW-D04 replay traces and sysfs/resctrl counters accept only strict decimals (signs,

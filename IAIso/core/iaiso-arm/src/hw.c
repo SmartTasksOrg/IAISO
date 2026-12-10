@@ -20,7 +20,30 @@
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
+#elif defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
 #endif
+#include <windows.h>
+#endif
+
+/* Battle 3 (WIN-D01): one monotonic clock for every hosted platform; 0 means no clock. */
+uint64_t iaiso_mono_ns(void) {
+#if defined(_WIN32)
+    static LARGE_INTEGER f;
+    LARGE_INTEGER c;
+    if (!f.QuadPart && !QueryPerformanceFrequency(&f)) return 0;
+    if (!QueryPerformanceCounter(&c)) return 0;
+    return (uint64_t)(c.QuadPart / f.QuadPart) * 1000000000ULL +
+           (uint64_t)(c.QuadPart % f.QuadPart) * 1000000000ULL / (uint64_t)f.QuadPart;
+#elif defined(__linux__) || defined(_POSIX_TIMERS)
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts)) return 0;
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+#else
+    return 0;
+#endif
+}
 
 void iaiso_hw_weights_default(iaiso_hw_weights *w) {
     /* Placeholders (ARM-R07, unmet evidence): 1 work unit per million cycles, backend stalls weigh double,
@@ -102,11 +125,10 @@ static int timer_read(iaiso_hw_provider *p, iaiso_hw_snapshot *s) {
     s->ts_ns = t->frq ? (uint64_t)((__uint128_t)c * 1000000000u / t->frq) : 0;
     s->valid_mask = IAISO_HW_CONST_CYCLES | IAISO_HW_TIMER;
     return 0;
-#elif defined(__linux__)
+#elif defined(__linux__) || defined(_WIN32)
     (void)p;
-    struct timespec ts;
-    if (clock_gettime(CLOCK_MONOTONIC, &ts)) return -1;
-    s->ts_ns = (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+    s->ts_ns = iaiso_mono_ns();
+    if (!s->ts_ns) return -1;
     s->valid_mask = IAISO_HW_TIMER;
     return 0;
 #else
@@ -121,6 +143,8 @@ int iaiso_hw_timer_provider(iaiso_hw_provider *p) {
     g_timer.frq = rd_cntfrq();
     if (!g_timer.frq) return -1;
     p->name = "arm-generic-timer";
+#elif defined(_WIN32)
+    p->name = "qpc-timer";
 #else
     p->name = "monotonic-clock";
 #endif
@@ -257,6 +281,7 @@ int iaiso_hw_resctrl_provider(iaiso_hw_provider *p, const char *mon_dir) {
     return 0;
 #else
     (void)mon_dir;
+    (void)resctrl_read;   /* resctrl is Linux only; keeps -Werror builds for Windows clean */
     return -1;
 #endif
 }

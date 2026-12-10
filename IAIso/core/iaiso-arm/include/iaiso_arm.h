@@ -21,7 +21,7 @@
 extern "C" {
 #endif
 
-#define IAISO_ARM_VERSION "0.2.0"
+#define IAISO_ARM_VERSION "0.3.0"
 #define IAISO_SPEC_EVENTS_SCHEMA_VERSION "1.0"
 #define IAISO_MAX_MODELS 16
 #define IAISO_MAX_NAME 64
@@ -249,6 +249,15 @@ int iaiso_hw_thermal_max(const char *sysfs_root, int32_t *temp_mc);
  * thermal_root (may be NULL) attaches IAISO_HW_TEMP metadata to every snapshot. */
 #define IAISO_HW_COMBO_MAX 4
 int iaiso_hw_combo_provider(iaiso_hw_provider *p, iaiso_hw_provider *children, int n, const char *thermal_root, char *err);
+
+/* 0.3.0 Windows providers (battle 3, WIN-D01). Both return -1 with err "... Windows only" on other systems.
+ * wincycles: QueryProcessCycleTime, CPU cycles charged to this process (user + kernel), IAISO_HW_CYCLES, MEASURED.
+ * emi: Windows Energy Meter Interface (v1/v2), cumulative energy in microjoules, MEASURED. channels selects EMI
+ *      channels by case-insensitive substring, comma-separated; NULL or "" = channels whose name contains "PKG"
+ *      (package energy, so core and package channels are not double counted); "*" = every channel.
+ * On Windows the timer provider uses QueryPerformanceCounter and NVML is loaded as nvml.dll from System32 only. */
+int iaiso_hw_wincycles_provider(iaiso_hw_provider *p, char *err);
+int iaiso_hw_emi_provider(iaiso_hw_provider *p, const char *channels, char *err);
 
 /* Physical-channel metadata (IPC, backend-stall share) for the "complexity signature" (ARM-R08: metadata only). */
 typedef struct {

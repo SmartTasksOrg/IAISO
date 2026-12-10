@@ -16,4 +16,19 @@ int iaiso_parse_u64(const char *s, unsigned long long *v);
 /* A small counter file (sysfs, resctrl): the whole content must be one strict decimal plus optional trailing
  * whitespace. 0 ok, -1 otherwise ("Unavailable", "-1", junk). */
 int iaiso_read_u64_fp(FILE *f, unsigned long long *v);
+/* Battle 3 (WIN-D01): portable EMI buffer parsing, unit-tested on Linux with synthetic buffers and checked against
+ * the Windows SDK layout (emi.h) by compile-time asserts in hw_win.c. */
+#include <stdint.h>
+#define IAISO_EMI_MAX_CHANNELS 32
+typedef struct {
+    int version, channel_count, n_selected;
+    unsigned char selected[IAISO_EMI_MAX_CHANNELS];
+    char name[IAISO_EMI_MAX_CHANNELS][48];
+} iaiso_emi_layout;
+int iaiso_emi_parse_metadata(const uint8_t *meta, size_t len, int version, const char *filter, iaiso_emi_layout *out,
+                             char err[IAISO_ERR_LEN]);
+int iaiso_emi_sum_measurement(const iaiso_emi_layout *l, const uint8_t *data, size_t len, uint64_t *pwh, uint64_t *time_100ns);
+uint64_t iaiso_emi_pwh_to_uj(uint64_t pwh);
+/* Monotonic nanoseconds on every hosted platform (CLOCK_MONOTONIC, or QueryPerformanceCounter on Windows). */
+uint64_t iaiso_mono_ns(void);
 #endif

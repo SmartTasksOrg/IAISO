@@ -21,9 +21,7 @@ struct iaiso_handle {
 static double h_clock(void *ctx) {
     struct iaiso_handle *h = (struct iaiso_handle *)ctx;
     if (h->manual_clock) return h->now;
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+    return (double)iaiso_mono_ns() / 1e9;   /* WIN-D01: QueryPerformanceCounter on Windows */
 }
 static void h_sink(void *ctx, const iaiso_event *e) {
     struct iaiso_handle *h = (struct iaiso_handle *)ctx;
@@ -42,7 +40,7 @@ static int cfg_from(const char *json, int physical, iaiso_config *c, char *err) 
 }
 
 /* One provider from a spec: perf | timer | simulated | replay:<csv> | resctrl:<dir> | rapl | rapl:<sysfs-root> |
- * nvml | nvml:<gpu-index>. Returns 0 or -1 with e filled. */
+ * nvml | nvml:<gpu-index> | wincycles | emi | emi:<channel-substrings> (0.3.0, Windows). Returns 0 or -1 with e filled. */
 static int open_one(const char *p, iaiso_hw_provider *hw, char *e) {
     int rc = -1;
     if (!strncmp(p, "replay:", 7)) rc = iaiso_hw_replay_provider(hw, p + 7);
@@ -53,6 +51,9 @@ static int open_one(const char *p, iaiso_hw_provider *hw, char *e) {
     else if (!strcmp(p, "rapl")) return iaiso_hw_rapl_provider(hw, NULL, e);
     else if (!strncmp(p, "rapl:", 5)) return iaiso_hw_rapl_provider(hw, p + 5, e);
     else if (!strcmp(p, "nvml")) return iaiso_hw_nvml_provider(hw, NULL, -1, e);
+    else if (!strcmp(p, "wincycles")) return iaiso_hw_wincycles_provider(hw, e);
+    else if (!strcmp(p, "emi")) return iaiso_hw_emi_provider(hw, NULL, e);
+    else if (!strncmp(p, "emi:", 4)) return iaiso_hw_emi_provider(hw, p + 4, e);
     else if (!strncmp(p, "nvml:", 5)) {
         char *end = NULL;
         long i = strtol(p + 5, &end, 10);
@@ -63,6 +64,15 @@ static int open_one(const char *p, iaiso_hw_provider *hw, char *e) {
     return rc;
 }
 
+/* The hardware work counter 'auto' requires: perf_event on Linux, QueryProcessCycleTime on Windows (WIN-D01). */
+#if defined(_WIN32)
+#define WORK_COUNTER_NAME "wincycles"
+static int work_counter(iaiso_hw_provider *p) { return iaiso_hw_wincycles_provider(p, NULL); }
+#else
+#define WORK_COUNTER_NAME "perf"
+static int work_counter(iaiso_hw_provider *p) { return iaiso_hw_perf_provider(p); }
+#endif
+
 /* combo:<spec>,<spec>[,thermal|thermal:<sysfs-root>] and auto+energy (perf required; rapl, nvml and thermal metadata
  * added when present). Children are owned by the combo. */
 static int open_combo(const char *list, int auto_energy, iaiso_hw_provider *hw, char *e) {
@@ -71,11 +81,12 @@ static int open_combo(const char *list, int auto_energy, iaiso_hw_provider *hw, 
     const char *thermal = NULL;
     char therm_buf[256] = "";
     if (auto_energy) {
-        if (iaiso_hw_perf_provider(&kids[n]) != 0) {
-            snprintf(e, IAISO_ERR_LEN, "provider 'auto+energy': perf unavailable (no hardware work counter)"); return -1;
+        if (work_counter(&kids[n]) != 0) {
+            snprintf(e, IAISO_ERR_LEN, "provider 'auto+energy': %s unavailable (no hardware work counter)", WORK_COUNTER_NAME); return -1;
         }
         n++;
         if (iaiso_hw_rapl_provider(&kids[n], NULL, NULL) == 0) n++;
+        else if (iaiso_hw_emi_provider(&kids[n], NULL, NULL) == 0) n++;   /* Windows package energy (WIN-D01) */
         if (iaiso_hw_nvml_provider(&kids[n], NULL, -1, NULL) == 0) n++;
         int32_t t;
         if (iaiso_hw_thermal_max(NULL, &t) == 0) thermal = "";
@@ -116,8 +127,8 @@ iaiso_handle *iaiso_capi_new(const char *logical_json, const char *physical_json
         else {
             /* ARM-D09: auto must yield a provider with work counters. The timer alone adds no pressure, so a
              * silent fallback to it made Layer 0 look active while it could never act. */
-            rc = iaiso_hw_perf_provider(&h->hw);
-            if (rc) { snprintf(e, sizeof e, "provider 'auto': no hardware work counter available (perf denied or absent); "
+            rc = work_counter(&h->hw);
+            if (rc) { snprintf(e, sizeof e, "provider 'auto': no hardware work counter available (" WORK_COUNTER_NAME " denied or absent); "
                                             "choose 'timer', 'simulated', 'replay:<csv>' or 'resctrl:<dir>' explicitly"); goto fail; }
         }
         if (rc) { snprintf(e, sizeof e, "hardware provider '%s' unavailable", p); goto fail; }
