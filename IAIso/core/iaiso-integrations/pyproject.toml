@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iaiso-integrations"
+version = "0.1.0"
+description = "IAIso governance for OT/SCADA conduits, CNC machine tools and AI agent frameworks (experimental)"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+dependencies = ["iaiso>=0.4.1"]
+
+[project.optional-dependencies]
+opcua = ["asyncua>=1.1"]
+modbus = ["pymodbus>=3.6"]
+mcp = ["mcp>=1.20"]
+langgraph = ["langgraph>=0.3", "langchain-core>=0.3"]
+crewai = ["crewai>=1.0"]
+autogen = ["autogen-agentchat>=0.7", "autogen-core>=0.7"]
+ag2 = ["ag2>=1.0"]
+openai-agents = ["openai-agents>=0.20"]
+claude-agent-sdk = ["claude-agent-sdk>=0.2"]
+smarttasks = ["sf-smartgate==0.1.0", "sf-smartfabric==0.5.1", "sf-smartagency==0.1.0"]
+test = ["pytest>=7.4", "pytest-asyncio>=0.23", "hypothesis>=6.100"]
+
+[project.scripts]
+iaiso-audit = "iaiso_integrations.core.audit:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"iaiso_integrations" = ["*/profiles/*.json", "*/mappings/*.json"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

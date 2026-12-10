@@ -1,0 +1,25 @@
+{
+ "id": "nerc-cip",
+ "status": "draft",
+ "source": "NERC CIP (North American bulk electric system). Mapping is indicative only; no CIP auditor has reviewed it.",
+ "pressure": {
+  "escalation_threshold": 0.6,
+  "release_threshold": 0.85,
+  "post_release_lock": true
+ },
+ "governor": {
+  "approval_ttl_seconds": 300
+ },
+ "evidence": [
+  {
+   "obligation": "CIP-004/CIP-005 access management at the electronic security perimeter",
+   "mechanism": "consent scopes; gateway as the only path",
+   "test": "test_ot_gateway::test_scope_per_tag"
+  },
+  {
+   "obligation": "CIP-007 security event monitoring",
+   "mechanism": "audit chain with agent identity",
+   "test": "test_core::test_audit_chain_verifies_and_detects_tampering"
+  }
+ ]
+}

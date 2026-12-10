@@ -1,0 +1,41 @@
+{
+ "id": "iec-62443-sl2",
+ "status": "draft",
+ "source": "ISA/IEC 62443-3-3 system security requirements; zones and conduits (summary: corpus guidance/machine_tool_interfaces.md). Not reviewed by an IEC 62443 assessor.",
+ "pressure": {
+  "escalation_threshold": 0.65,
+  "release_threshold": 0.9,
+  "post_release_lock": true
+ },
+ "governor": {
+  "approval_ttl_seconds": 600,
+  "max_signal_age_s": 10
+ },
+ "evidence": [
+  {
+   "obligation": "FR1 identification and authentication (agents and approvers)",
+   "mechanism": "consent tokens bound to the agent subject; approver identity distinct from the agent",
+   "test": "test_core::test_consent_subject_and_scope"
+  },
+  {
+   "obligation": "FR2 use control (least privilege per tag)",
+   "mechanism": "scope ot.write.<site>.<tag>",
+   "test": "test_ot_gateway::test_scope_per_tag"
+  },
+  {
+   "obligation": "FR3 system integrity (value validation)",
+   "mechanism": "finite, representable, bounded values",
+   "test": "test_ot_modbus::test_unrepresentable_value_denied"
+  },
+  {
+   "obligation": "FR5 restricted data flow (conduit)",
+   "mechanism": "gateway as the only write path; one-way publisher",
+   "test": "test_ot_publisher::test_publisher_is_outbound_only"
+  },
+  {
+   "obligation": "FR6 timely response to events (audit)",
+   "mechanism": "hash-chained audit; verify offline",
+   "test": "test_core::test_audit_chain_verifies_and_detects_tampering"
+  }
+ ]
+}

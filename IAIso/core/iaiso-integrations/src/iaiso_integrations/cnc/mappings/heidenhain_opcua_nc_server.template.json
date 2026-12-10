@@ -1,0 +1,40 @@
+{
+ "status": "UNVERIFIED",
+ "control": "HEIDENHAIN TNC7 / TNC 640 / TNC 620 with the OPC UA NC Server option (options 56-61)",
+ "why_unverified": "The HEIDENHAIN OPC UA information model's node identifiers and browse paths are not in the pinned corpus. Nothing here was read from a real control or a programming station.",
+ "how_to_verify": [
+  "Enable the OPC UA NC Server option on the control or a HEIDENHAIN programming station (supported for testing per the HEIDENHAIN brochure); register a client certificate (SignAndEncrypt, X.509).",
+  "Run: python -m iaiso_integrations.kits.cnc_kit browse --url opc.tcp://<control>:<port> --security 'Basic256Sha256,SignAndEncrypt,client.der,client.pem' --depth 6",
+  "Find the nodes for operating mode, channel/program state, feed and spindle override, active program name, and the file system or program-transfer method. Write their browse paths into machine_path and paths below.",
+  "Run: python -m iaiso_integrations.kits.cnc_kit state --url ... --mapping this-file.json  (read-only) and compare with the control's screen.",
+  "Only after that: set status to VERIFIED with the control model, NC software version and date, and send the kit results back as evidence."
+ ],
+ "machine_path": [
+  "<fill from browse>"
+ ],
+ "paths": {
+  "OperationMode": [
+   "<fill>"
+  ],
+  "ChannelState": [
+   "<fill>"
+  ],
+  "FeedOverride": [
+   "<fill>"
+  ],
+  "SpindleOverride": [
+   "<fill>"
+  ],
+  "ActiveProgram": [
+   "<fill>"
+  ]
+ },
+ "upload": {
+  "transport": "<opcua-filesystem | dnc-share>",
+  "directory": [
+   "<fill>"
+  ],
+  "note": "HEIDENHAIN documents NC program transfer over the OPC UA NC Server; the exact method must be read from the browse. A DNC share (LocalDirectoryTransport) is the fallback."
+ },
+ "dialect": "heidenhain"
+}
