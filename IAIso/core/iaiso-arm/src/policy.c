@@ -172,20 +172,20 @@ int iaiso_config_to_json(const iaiso_config *c, char *out, size_t n) {
     r |= jw_raw(out, n, &p, "{");
     for (size_t i = 0; i < sizeof d / sizeof d[0]; i++) {
         if (i) r |= jw_raw(out, n, &p, ",");
-        r |= jw_str(out, n, &p, d[i].k) | jw_raw(out, n, &p, ":") | jw_num(out, n, &p, d[i].v);
+        r |= jw_str(out, n, &p, d[i].k) || jw_raw(out, n, &p, ":") || jw_num(out, n, &p, d[i].v);
     }
     r |= jw_raw(out, n, &p, c->post_release_lock ? ",\"post_release_lock\":true" : ",\"post_release_lock\":false");
     r |= jw_raw(out, n, &p, c->empty_step_dissipation ? ",\"empty_step_dissipation\":true" : ",\"empty_step_dissipation\":false");
-    r |= jw_raw(out, n, &p, ",\"max_total_tokens\":") | jw_u64(out, n, &p, c->max_total_tokens);
-    r |= jw_raw(out, n, &p, ",\"max_total_tool_calls\":") | jw_u64(out, n, &p, c->max_total_tool_calls);
-    r |= jw_raw(out, n, &p, ",\"max_total_steps\":") | jw_u64(out, n, &p, c->max_total_steps);
+    r |= jw_raw(out, n, &p, ",\"max_total_tokens\":") || jw_u64(out, n, &p, c->max_total_tokens);
+    r |= jw_raw(out, n, &p, ",\"max_total_tool_calls\":") || jw_u64(out, n, &p, c->max_total_tool_calls);
+    r |= jw_raw(out, n, &p, ",\"max_total_steps\":") || jw_u64(out, n, &p, c->max_total_steps);
     r |= jw_raw(out, n, &p, ",\"unpriced_model_usd_per_million\":");
     r |= c->unpriced_is_set ? jw_num(out, n, &p, c->unpriced_usd_per_million) : jw_raw(out, n, &p, "null");
     if (c->n_models) {
         r |= jw_raw(out, n, &p, ",\"model_costs\":{");
         for (int i = 0; i < c->n_models; i++) {
             if (i) r |= jw_raw(out, n, &p, ",");
-            r |= jw_str(out, n, &p, c->models[i].name) | jw_raw(out, n, &p, ":") | jw_num(out, n, &p, c->models[i].usd_per_million);
+            r |= jw_str(out, n, &p, c->models[i].name) || jw_raw(out, n, &p, ":") || jw_num(out, n, &p, c->models[i].usd_per_million);
         }
         r |= jw_raw(out, n, &p, "}");
     }

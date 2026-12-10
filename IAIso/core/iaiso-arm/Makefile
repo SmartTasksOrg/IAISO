@@ -76,6 +76,8 @@ $(B)/host/fake_amdsmi.so: tests/stubs/fake_amdsmi.c
 	$(CC) -O2 -shared -fPIC $< -o $@
 
 test: $(B)/host/conformance $(B)/host/test_core $(B)/host/test_hw $(B)/host/test_profile $(B)/host/probe $(B)/host/test_energy $(B)/host/test_win $(B)/host/test_amd $(B)/host/fake_amdsmi.so $(B)/host/fake_nvml.so $(B)/host/fake_nvml_old.so $(B)/host/fake_nvml_impostor.so
+	@# writers that advance a shared position must be sequenced: `a() | b()` has unspecified order (MSVC, PR #65)
+	@if grep -nE '\) *\| *(jw_|iaiso_)[a-z0-9_]*\(' src/*.c; then echo "lint: unsequenced '|' between writer calls (use ||)"; exit 1; fi
 	./$(B)/host/conformance $(SPEC) --json $(B)/host/conformance.json
 	./$(B)/host/test_core
 	./$(B)/host/test_hw tests/fixtures

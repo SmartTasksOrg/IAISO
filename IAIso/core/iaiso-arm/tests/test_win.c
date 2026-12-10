@@ -171,9 +171,9 @@ static void test_platform(void) {
     if (h) { iaiso_capi_set_time(h, 1.0); iaiso_capi_step(h, 10, 0, 0, NULL, NULL); iaiso_capi_free(h); }
     int emi_ok = iaiso_hw_emi_provider(&p, NULL, emi_why) == 0;
     unsigned long long emi_uj = 0;
-    const char *emi_name = "none";
+    char emi_name[64] = "none";   /* a copy: p.name belongs to the provider and is gone after p.close (Threadripper run) */
     if (emi_ok) {
-        emi_name = p.name;
+        snprintf(emi_name, sizeof emi_name, "%s", p.name ? p.name : "");
         CHECK(p.read(&p, &a) == 0, "emi read");
         for (volatile unsigned long k = 0; k < 50000000UL; k++) {}
         CHECK(p.read(&p, &b) == 0 && b.energy_uj >= a.energy_uj, "emi energy does not go backwards");

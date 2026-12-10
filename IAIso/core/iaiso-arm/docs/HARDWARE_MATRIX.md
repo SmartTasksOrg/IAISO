@@ -26,6 +26,12 @@ It validates no hardware provider.
 | AMD PC (Ubuntu) | `iaiso-arm-gates`, `iaiso-arm-probe`, `iaiso-energy-calibration` | perf and RAPL on Zen |
 | Any Radeon host with ROCm | `iaiso-gpu-probe` | AMD SMI energy (currently unvalidated) |
 
+First manual run on the Threadripper 3970X (Windows, kit runner, 2026-12-10). This is not a signed fleet result, so
+the row above stays pending. Conformance 107/107; `test_core`, `test_profile`, `test_win` and `test_amd` passed; EMI
+measured (v2 device, 1 package channel, about 182 W under load), NVML measured (about 119 W), wincycles counting. It
+found two defects, both fixed in the PR #65 follow-up: the Hyper-V root partition (VBS on) was labelled a VM, and
+`test_win` read the EMI provider name after closing the provider.
+
 ## Earlier evidence
 
 - Raspberry Pi 3, 4 and 5: native 107/107, `perf` measured (battle 2, [`evidence/silicon/`](../evidence/silicon/)).

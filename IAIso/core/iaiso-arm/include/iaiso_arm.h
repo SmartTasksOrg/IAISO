@@ -267,6 +267,9 @@ int iaiso_hw_amdsmi_provider(iaiso_hw_provider *p, const char *lib_path, int dev
 int iaiso_hw_cpu_info(char vendor[16], char brand[64]);
 /* Hypervisor check (round 6, K8S-D02): 1 virtualised (signature in name), 0 bare metal, -1 unknown (not x86). */
 int iaiso_hw_hypervisor(char name[16]);
+/* The same decision from raw CPUID values (leaf 1 ECX, leaf 0x40000000 EAX..EDX, leaf 0x40000003 EBX). A Hyper-V
+ * root partition (CreatePartitions privilege) is the physical host: 0, name "hyperv-root". For tests and replay. */
+int iaiso_hw_hypervisor_from_cpuid(unsigned ecx1, const unsigned l0[4], unsigned l3_ebx, char name[16]);
 
 /* Physical-channel metadata (IPC, backend-stall share) for the "complexity signature" (ARM-R08: metadata only). */
 typedef struct {

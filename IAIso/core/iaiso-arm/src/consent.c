@@ -139,23 +139,26 @@ int iaiso_consent_issue(const uint8_t *key, size_t key_len, const char *issuer, 
     for (int i = 0; i < n_scopes; i++) if (!iaiso_scope_valid(scopes[i])) return -1;
     char payload[4096]; size_t pos = 0;
     char num[32];
-    int r = jw_raw(payload, sizeof payload, &pos, "{\"iss\":") | jw_str(payload, sizeof payload, &pos, issuer)
-          | jw_raw(payload, sizeof payload, &pos, ",\"sub\":") | jw_str(payload, sizeof payload, &pos, subject);
+    /* Every writer below advances `pos`, so the calls MUST run in order. Chain them with `||` (sequenced,
+     * left to right) and never with `|`: the order of `|` operands is unspecified, and MSVC /O2 evaluated them
+     * out of order, writing scrambled JSON that then failed "payload is not a JSON object" (PR #65 CI). */
+    int r = jw_raw(payload, sizeof payload, &pos, "{\"iss\":") || jw_str(payload, sizeof payload, &pos, issuer)
+          || jw_raw(payload, sizeof payload, &pos, ",\"sub\":") || jw_str(payload, sizeof payload, &pos, subject);
     snprintf(num, sizeof num, ",\"iat\":%lld", (long long)now); r |= jw_raw(payload, sizeof payload, &pos, num);
     snprintf(num, sizeof num, ",\"exp\":%lld", (long long)(now + ttl)); r |= jw_raw(payload, sizeof payload, &pos, num);
-    r |= jw_raw(payload, sizeof payload, &pos, ",\"jti\":") | jw_str(payload, sizeof payload, &pos, jti);
+    r |= jw_raw(payload, sizeof payload, &pos, ",\"jti\":") || jw_str(payload, sizeof payload, &pos, jti);
     r |= jw_raw(payload, sizeof payload, &pos, ",\"scopes\":[");
     for (int i = 0; i < n_scopes; i++) {
         if (i) r |= jw_raw(payload, sizeof payload, &pos, ",");
         r |= jw_str(payload, sizeof payload, &pos, scopes[i]);
     }
     r |= jw_raw(payload, sizeof payload, &pos, "]");
-    if (execution_id) r |= jw_raw(payload, sizeof payload, &pos, ",\"execution_id\":") | jw_str(payload, sizeof payload, &pos, execution_id);
+    if (execution_id) r |= jw_raw(payload, sizeof payload, &pos, ",\"execution_id\":") || jw_str(payload, sizeof payload, &pos, execution_id);
     if (metadata_json) {
         jarena a = {0}; char perr[64];
         jv *m = json_parse(&a, metadata_json, strlen(metadata_json), perr, sizeof perr);
         int okm = m && m->t == J_OBJ;
-        if (okm) r |= jw_raw(payload, sizeof payload, &pos, ",\"metadata\":") | jw_value(payload, sizeof payload, &pos, m);
+        if (okm) r |= jw_raw(payload, sizeof payload, &pos, ",\"metadata\":") || jw_value(payload, sizeof payload, &pos, m);
         json_free(&a);
         if (!okm) return -1;
     }

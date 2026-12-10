@@ -39,6 +39,7 @@ int main(int argc, char **argv) {
     int virt = iaiso_hw_hypervisor(hv);
     printf(",\"hypervisor\":");
     if (virt == 1) json_str(hv); else printf(virt == 0 ? "null" : "\"unknown\"");
+    printf(",\"hyperv_root\":%s", (virt == 0 && !strcmp(hv, "hyperv-root")) ? "true" : "false");
     printf(",\"arch\":\"%s\",\"providers\":[",
 #if defined(__aarch64__) || defined(_M_ARM64)
            "aarch64"

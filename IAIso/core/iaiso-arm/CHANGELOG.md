@@ -2,6 +2,16 @@
 
 ## 0.3.0 (experimental)
 
+- PR #65 follow-up (first CI run on Windows MSVC, first real Windows host).
+  - Consent tokens issued by an MSVC build could not be verified ("payload is not a JSON object"; 2 of 107 vectors and
+    `test_core`). The payload writer chained `jw_*` calls with `|`, whose operand order C leaves unspecified, and
+    every call advances the same position, so MSVC /O2 wrote the JSON out of order. Policy serialisation had the
+    same chains (latent). All are now `||` (sequenced), and `make test` fails on any `) | jw_`/`) | iaiso_` chain.
+  - `iaiso_hw_hypervisor`: a Windows host running Hyper-V, WSL2 or VBS is the Hyper-V root partition and reported
+    "Microsoft Hv" (read as a VM on a Threadripper 3970X). The root partition's CreatePartitions privilege (leaf
+    0x40000003 EBX bit 0) now marks it bare metal, named `hyperv-root`; the probe adds `"hyperv_root"`. The decision
+    is `iaiso_hw_hypervisor_from_cpuid` (pure, tested with synthetic Hyper-V root/guest and KVM values).
+  - `test_win` printed the EMI provider name after `p.close` and after reusing `p` for NVML; it now copies the name.
 - Windows Layer 0 (battle 3, round 2, decision WIN-D01). The library, the conformance runner, `test_core`,
   `test_profile`, `test_win` and the probe build for x86_64 Windows. Providers on Windows: `timer` is
   QueryPerformanceCounter (`qpc-timer`); `wincycles` (QueryProcessCycleTime, CPU cycles charged to this process,

@@ -22,9 +22,21 @@ int main(int argc, char **argv) {
     int virt = iaiso_hw_hypervisor(hv);
 #if defined(__x86_64__) || defined(__i386__)
     CHECK(virt == 0 || virt == 1, "hypervisor check answers on x86: %d", virt);
-    CHECK(virt == 0 ? !strcmp(hv, "none") : hv[0] != 0, "hypervisor name: %s", hv);
+    CHECK(virt == 0 ? (!strcmp(hv, "none") || !strcmp(hv, "hyperv-root")) : hv[0] != 0, "hypervisor name: %s", hv);
 #endif
     printf("hypervisor: %d %s\n", virt, hv);
+    {   /* Hyper-V root partition = physical host (PR #65 follow-up: a VBS-enabled Threadripper host read as a VM) */
+        unsigned hvsig[4] = {0x4000000Bu, 0, 0, 0}, kvm[4] = {0x40000001u, 0, 0, 0};
+        memcpy(&hvsig[1], "Micr", 4); memcpy(&hvsig[2], "osof", 4); memcpy(&hvsig[3], "t Hv", 4);
+        memcpy(&kvm[1], "KVMK", 4); memcpy(&kvm[2], "VMKV", 4); memcpy(&kvm[3], "M\0\0\0", 4);
+        char n[16];
+        CHECK(iaiso_hw_hypervisor_from_cpuid(0, hvsig, 1, n) == 0 && !strcmp(n, "none"), "no hypervisor bit: bare metal (%s)", n);
+        CHECK(iaiso_hw_hypervisor_from_cpuid(1u << 31, hvsig, 1, n) == 0 && !strcmp(n, "hyperv-root"), "Hyper-V root partition is the host: %s", n);
+        CHECK(iaiso_hw_hypervisor_from_cpuid(1u << 31, hvsig, 0, n) == 1 && !strcmp(n, "Microsoft Hv"), "Hyper-V guest is a VM: %s", n);
+        unsigned old_hv[4] = {0x40000001u, hvsig[1], hvsig[2], hvsig[3]};
+        CHECK(iaiso_hw_hypervisor_from_cpuid(1u << 31, old_hv, 1, n) == 1, "leaf 0x40000003 not offered: privilege bits not read (%s)", n);
+        CHECK(iaiso_hw_hypervisor_from_cpuid(1u << 31, kvm, 1, n) == 1 && !strcmp(n, "KVMKVMKVM"), "KVM guest is a VM (EBX bit ignored): %s", n);
+    }
     iaiso_hw_provider p;
     iaiso_hw_snapshot a, b;
 #if defined(__linux__)
