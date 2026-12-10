@@ -28,6 +28,9 @@ Battle 3, round 3 (decision GPU-D01). Every change a governed STAPP.
   The same trust labels apply, and the test stub is always `simulated`. The actuator refuses AMD GPUs (no power
   limits exposed). `iaiso-gpu probe` adds an `amd` section with `validated_on_hardware: false`. Tests in
   `test_amd.py` run against `tests/stubs/fake_amdsmi.c`.
+- Round 4 review: GPU-D06 an NVIDIA and an AMD monitor in one process both watched `gpu.<i>`, so a healthy AMD GPU kept
+  a dead NVIDIA GPU looking fresh. AMD now uses `amdgpu.<i>`, and a monitor refuses signal names that are already
+  watched (`SignalWatch.watching`). The test failed before the fix.
 - Round 3 review: GPU-D04 a power estimate is not integrated across a gap longer than `max_estimate_gap_s` (default
   10 s); the window reports quality `gap` and 0 J. GPU-D05 one failing GPU no longer stops the others being read and
   kept fresh; the first error is still raised. Both have tests that failed before the fix.

@@ -57,7 +57,7 @@ The fleet lab's `gpu-probe` job runs `iaiso-gpu probe` on every machine.
 
 ```python
 from iaiso_integrations.gpu import AmdSmiBackend, GpuMonitor
-amd = GpuMonitor(AmdSmiBackend(), signals=signals)       # watches gpu.0 ... for AMD GPUs (use signal_prefix="amdgpu" next to NVIDIA)
+amd = GpuMonitor(AmdSmiBackend(), signals=signals)       # watches amdgpu.0, amdgpu.1, ... (NVIDIA uses gpu.<i>)
 ```
 
 - This backend reads energy from `amdsmi_get_energy_count` (accumulator times resolution, in microjoules). It works

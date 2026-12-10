@@ -43,6 +43,7 @@ class AmdSmiBackend:
         fake = hasattr(self.lib, "iaiso_fake_amdsmi")
         self.label = "measured" if self.source and posix_file_trusted(self.source) and not fake else "simulated"
         self.clock = clock
+        self.signal_prefix = "amdgpu"   # GPU-D06: never shares gpu.<i> with an NVIDIA monitor
         self.lib.amdsmi_get_energy_count.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64),
                                                      ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint64)]
         if self.lib.amdsmi_init(ctypes.c_uint64(INIT_AMD_GPUS)) != 0:

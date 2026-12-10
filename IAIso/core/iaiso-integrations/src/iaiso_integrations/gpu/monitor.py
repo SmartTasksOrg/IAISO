@@ -38,9 +38,10 @@ class GpuReading:
 
 
 class GpuMonitor:
-    def __init__(self, backend: GpuBackend, signals: SignalWatch | None = None, signal_prefix: str = "gpu",
+    def __init__(self, backend: GpuBackend, signals: SignalWatch | None = None, signal_prefix: str | None = None,
                  max_estimate_gap_s: float = 10.0):
-        self.backend, self.signals, self.prefix = backend, signals, signal_prefix
+        self.backend, self.signals = backend, signals
+        self.prefix = signal_prefix or getattr(backend, "signal_prefix", None) or "gpu"
         self.max_gap, self.gaps = max_estimate_gap_s, 0
         self.devices: dict[int, GpuDevice] = {d.index: d for d in backend.devices()}
         self._last: dict[int, GpuSample] = {}
@@ -49,7 +50,11 @@ class GpuMonitor:
         self.latest: dict[int, GpuReading] = {}
         self._lock = threading.Lock()
         if signals is not None:
-            signals.watch(*(self.signal_name(i) for i in self.devices))
+            names = [self.signal_name(i) for i in self.devices]
+            taken = [n for n in names if signals.watching(n)]
+            if taken:   # GPU-D06: a second monitor touching the same names would keep a dead GPU looking fresh
+                raise ValueError(f"signals {taken} are already watched; give this monitor its own signal_prefix")
+            signals.watch(*names)
 
     def signal_name(self, index: int) -> str:
         return f"{self.prefix}.{index}"

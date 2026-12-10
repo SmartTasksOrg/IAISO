@@ -34,6 +34,10 @@ class SignalWatch:
                 self._seen.setdefault(n, None)
         return self
 
+    def watching(self, name: str) -> bool:
+        with self._lock:
+            return name in self._seen
+
     def touch(self, name: str) -> None:
         with self._lock:
             self._seen[name] = self.clock()

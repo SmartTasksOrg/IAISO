@@ -82,6 +82,28 @@ def test_actuator_refuses_amd(amd_stub, make_gov, keys):
         b.close()
 
 
+def test_nvidia_and_amd_monitors_do_not_share_signals(amd_stub):
+    """GPU-D06: with both vendors in one process, a healthy AMD GPU 0 must not keep a dead NVIDIA GPU 0 fresh."""
+    from conftest import FakeClock
+    from iaiso_integrations.core.governor import SignalWatch
+    from iaiso_integrations.gpu import SimulatedBackend
+    clk = FakeClock()
+    sig = SignalWatch(max_age_s=5.0, clock=clk)
+    nv = GpuMonitor(SimulatedBackend(["Quadro RTX 8000"], clock=clk), signals=sig)
+    b = AmdSmiBackend(amd_stub, indices=[0])
+    try:
+        amd = GpuMonitor(b, signals=sig)
+        assert nv.signal_name(0) != amd.signal_name(0)
+        nv.poll()
+        clk.advance(6.0)
+        amd.poll()                                     # only AMD reports
+        assert sig.stale(nv.signal_name(0)) == nv.signal_name(0)
+        with pytest.raises(ValueError, match="already watched"):
+            GpuMonitor(SimulatedBackend(["RTX A4500"], clock=clk), signals=sig)   # same names twice: refused
+    finally:
+        b.close()
+
+
 def test_cli_probe_reports_amd(amd_stub, tmp_path, capsys):
     assert cli.main(["probe", "--lib", str(tmp_path / "none.so"), "--amd-lib", amd_stub, "--seconds", "0.05"]) == 0
     out = json.loads(capsys.readouterr().out)

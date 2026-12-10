@@ -51,6 +51,7 @@ class GpuSample:
 
 class GpuBackend(Protocol):
     label: str
+    signal_prefix: str          # GPU-D06: names this backend's signals (gpu.<i> for NVIDIA, amdgpu.<i> for AMD)
 
     def devices(self) -> list[GpuDevice]: ...
     def sample(self, index: int) -> GpuSample: ...
@@ -76,6 +77,7 @@ class NvmlBackend:
                  clock: Callable[[], float] = time.monotonic):
         self.nv = _nvml.Nvml(lib_path)
         self.label, self.clock = self.nv.label, clock
+        self.signal_prefix = "gpu"
         n = self.nv.count()
         self._idx = [i for i in (indices if indices is not None else range(n)) if 0 <= i < n]
         if not self._idx:
@@ -146,6 +148,7 @@ class SimulatedBackend:
     measurement. set_load(index, 0..1, pids={pid: share}) drives power between idle and the current limit."""
 
     label = "simulated"
+    signal_prefix = "gpu"
     PRESETS = {   # name: (energy counter, (min, max) limit mW, default mW, idle mW) - public board-power figures, rounded
         "Quadro RTX 8000": (True, (125000, 260000), 260000, 20000),
         "RTX A4500": (True, (100000, 200000), 200000, 15000),
@@ -208,6 +211,7 @@ class ReplayBackend:
     Strict: integers only (empty = not reported), t must not go backwards per GPU, at most 1,000,000 rows."""
 
     label = "replayed"
+    signal_prefix = "gpu"
     COLS = ["t", "index", "uuid", "name", "energy_mj", "power_mw", "temp_c", "util_gpu"]
 
     def __init__(self, path: str | Path, clock: Callable[[], float] | None = None):
