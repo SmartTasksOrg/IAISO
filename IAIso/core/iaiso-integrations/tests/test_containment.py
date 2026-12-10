@@ -126,6 +126,23 @@ def test_drm_clients_dedupe_and_busy_share(tmp_path):
     assert share[100] == pytest.approx(0.5) and share[200] == pytest.approx(0.25)
 
 
+@pytest.mark.parametrize("order", ["sorted", "reversed"])
+def test_drm_dedupe_independent_of_fd_order(tmp_path, monkeypatch, order):
+    """PR #65: GitHub's ext4 listed the stale duplicate fd first and the share came out 0.0 instead of 0.5."""
+    real = Path.iterdir
+
+    def listing(self):
+        items = sorted(real(self), key=lambda x: x.name)
+        return iter(items[::-1] if order == "reversed" and self.name == "fdinfo" else items)
+    monkeypatch.setattr(Path, "iterdir", listing)
+    _proc(tmp_path, 100, [FD_AMD.format(gfx=1000, cmp=0), FD_AMD.format(gfx=1000, cmp=0)])
+    before, _ = drm_clients(proc=tmp_path / "proc")
+    (tmp_path / "proc" / "100" / "fdinfo" / "0").write_text(FD_AMD.format(gfx=500_001_000, cmp=0))   # fd 1 now stale
+    after, _ = drm_clients(proc=tmp_path / "proc")
+    assert len(after) == 1 and after[0].engine_ns["gfx"] == 500_001_000
+    assert engine_busy_share(before, after, 1_000_000_000)[100] == pytest.approx(0.5)
+
+
 def test_fdinfo_ignores_non_drm_and_bad_lines():
     assert parse_fdinfo("pos: 0\nflags: 0\n") is None
     d = parse_fdinfo("drm-driver: i915\ndrm-client-id: 7\ndrm-engine-render: -5 ns\ndrm-engine-video: 9 ns\n")

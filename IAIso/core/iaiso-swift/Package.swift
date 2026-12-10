@@ -33,10 +33,18 @@ let package = Package(
         // Admin CLI executable (macOS / Linux only — iOS apps don't ship CLIs).
         .executable(name: "iaiso", targets: ["IAIsoCLI"]),
     ],
+    dependencies: [
+        // Linux only: swift-crypto's `Crypto` stands in for CryptoKit (CryptoCompat.swift). Without it the Linux
+        // build could not find HMAC / SHA256 / SymmetricKey (adversarial/swift on PR #65). Apple platforms use CryptoKit.
+        .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"6.0.0"),
+    ],
     targets: [
         .target(name: "IAIsoAudit"),
         .target(name: "IAIsoCore", dependencies: ["IAIsoAudit"]),
-        .target(name: "IAIsoConsent"),
+        .target(
+            name: "IAIsoConsent",
+            dependencies: [.product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))]
+        ),
         .target(name: "IAIsoPolicy", dependencies: ["IAIsoCore"]),
         .target(name: "IAIsoCoordination", dependencies: ["IAIsoAudit", "IAIsoCore", "IAIsoPolicy"]),
         .target(name: "IAIsoMiddleware", dependencies: ["IAIsoCore"]),

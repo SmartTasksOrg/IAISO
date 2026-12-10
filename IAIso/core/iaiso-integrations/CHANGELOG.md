@@ -2,6 +2,13 @@
 
 ## 0.2.0 (experimental)
 
+PR #65 follow-up:
+- `containment.drm_clients` read fdinfo in directory order and kept the first fd of a client. On ext4 (GitHub runners)
+  a stale duplicate fd came first and `engine_busy_share` returned 0.0 instead of 0.5. Fds are now read in numeric
+  order and duplicates of one client keep the highest reading per counter, so the order no longer matters.
+- `cnc.program`: the G28/G30 zero-return pattern could backtrack exponentially on a non-matching line (CodeQL
+  `py/redos`). Rewritten with one parse per match; same language, checked on every string up to length 7.
+
 Battle 3, round 3 (decision GPU-D01). Every change a governed STAPP.
 
 - `gpu`: NVML binding over ctypes (no pynvml dependency). It loads `libnvidia-ml.so.1`, or `nvml.dll` from System32

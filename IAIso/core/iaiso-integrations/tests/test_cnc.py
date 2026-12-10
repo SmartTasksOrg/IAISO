@@ -165,6 +165,16 @@ def test_uploader_never_starts_programs():
         assert f'"{word}' not in src                       # no method call that selects or starts a program
 
 
+def test_zero_return_pattern_has_no_catastrophic_backtracking():
+    """CodeQL py/redos (PR #65): 'A' + '0A' * n + '!' took ~1 s at n=22 and doubled per repetition."""
+    import subprocess
+    import sys
+    code = ("from iaiso_integrations.cnc.program import _ISO_ZERO_RETURN as R\n"
+            "assert not R.match('A' + '0A' * 40 + '!')\n"
+            "assert R.match('X0 Y0. Z-0.0 U+.0 W') and R.match('') and not R.match('X0.5')\n")
+    subprocess.run([sys.executable, "-c", code], timeout=10, check=True, env=dict(os.environ))
+
+
 def test_machinery_profile_loads():
     p = load_profile("cnc/eu-machinery-regulation-2023-1230")
     assert p.status == "draft" and len(p.evidence) == 4

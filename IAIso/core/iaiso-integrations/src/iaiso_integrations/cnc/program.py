@@ -40,7 +40,9 @@ _ISO_ESCALATE.update({"G90.1": "absolute arc-centre mode", "G91.1": "incremental
 _ISO_LATHE_ESCALATE = {"G76": "threading cycle", "G78": "threading cycle", "G92": "threading cycle"}
 _ISO_OFFSETS = {"G54", "G55", "G56", "G57", "G58", "G59", "G54.1", "G59.1", "G59.2", "G59.3"}
 _ISO_VARCODE = re.compile(r"(?<![A-Z])[GMTHDNO]\s*[#\[]")
-_ISO_ZERO_RETURN = re.compile(r"^(?:[A-Z]\s*[+-]?0*\.?0*\s*)*$")
+# one parse per match (CodeQL py/redos, PR #65): the old "[+-]?0*\.?0*" split a run of zeros many ways and a
+# non-matching line backtracked exponentially; same language, checked on every string up to length 7
+_ISO_ZERO_RETURN = re.compile(r"^(?:[A-Z]\s*(?:(?:[+-](?:0+(?:\.0*)?|\.0*)?|0+(?:\.0*)?|\.0*)\s*)?)*$")
 _ISO_FLOW = re.compile(r"(?<![A-Z])(GOTO|WHILE\s*\[|IF\s*\[|DO\s*\d|END\s*\d)")
 _ISO_EXP = re.compile(r"(?<![A-Z])[XYZABCFSIJKR]\s*[+-]?(?:\d+\.?\d*|\.\d+)E[+-]?\d")
 _ISO_CODE_AFTER_SEMI = re.compile(r";.*?(?<![A-Z])[GMXYZABCFSUW]\s*[+-]?\d")

@@ -56,7 +56,8 @@ def drm_clients(pids: list[int] | None = None, proc: str | Path = "/proc") -> tu
     for pid in pids:
         fd_dir = proc / str(int(pid)) / "fdinfo"
         try:
-            entries = list(fd_dir.iterdir())
+            # numeric fd order: directory order differs by filesystem (tmpfs vs ext4 on CI runners)
+            entries = sorted(fd_dir.iterdir(), key=lambda x: (not x.name.isdigit(), int(x.name) if x.name.isdigit() else 0, x.name))
         except PermissionError:
             skipped += 1
             continue
@@ -71,6 +72,12 @@ def drm_clients(pids: list[int] | None = None, proc: str | Path = "/proc") -> tu
                 continue
             key = (d["driver"], d.get("pdev", ""), d["client_id"])
             if key in seen:
+                # duplicate fds of one client: keep the highest reading per counter (they only grow), so the
+                # result never depends on which fd is read first (PR #65 CI: stale dup read first -> share 0)
+                c = seen[key]
+                for mine, theirs in ((c.engine_ns, d["engine_ns"]), (c.cycles, d["cycles"]), (c.memory_bytes, d["memory_bytes"])):
+                    for k, v in theirs.items():
+                        mine[k] = max(mine.get(k, v), v)
                 continue
             seen[key] = DrmClient(int(pid), d["driver"], d.get("pdev", ""), d["client_id"], d["engine_ns"],
                                   d["cycles"], d["memory_bytes"])
