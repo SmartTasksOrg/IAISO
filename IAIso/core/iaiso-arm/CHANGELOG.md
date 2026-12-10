@@ -22,6 +22,13 @@
   `test_windows_loader.py`.
 - CI: `arm-port-windows` builds with Visual Studio on a hosted Windows runner and runs the vectors and `test_win`;
   `arm-port-windows-kit` keeps the cross-built kit as an artifact.
+- Round 2 review (battle 3): WIN-D02 the work counter is QueryProcessCycleTime (every thread of the governing
+  process), not QueryThreadCycleTime as the round 1 note said: the governor's thread is not the thread doing the work.
+  WIN-D03 an NVML DLL is also trusted under `System32\DriverStore\FileRepository\` (where DCH display drivers keep
+  it); writable System32 subfolders, `..`, `/`, device and UNC paths are refused; the rule is portable and unit-tested.
+  WIN-D04 the PowerShell runner no longer aborts on a test's stderr under Windows PowerShell 5.1 and tolerates
+  missing CIM facts. WIN-D05 the `fleet:` line escapes JSON. WIN-D06 libFuzzer target `fuzz_emi` (EMI parser and the
+  trust rule) in `make fuzz`; `stddef.h` included for MSVC.
 - Not yet proven: nothing in this release has run on a physical Windows machine inside the battle (Wine could not
   start in the build sandbox). EMI and NVML on Windows are unvalidated until a fleet result exists.
 

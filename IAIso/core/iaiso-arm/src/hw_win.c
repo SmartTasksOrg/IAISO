@@ -9,6 +9,7 @@
  * failure reports the Windows error (for example access denied) instead of guessing; nothing is ever fabricated.
  * The EMI buffer parser below is portable C so the Linux test suite can exercise it with synthetic buffers.
  * SPDX-License-Identifier: Apache-2.0 */
+#include <stddef.h>   /* offsetof (MSVC does not get it from windows.h) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

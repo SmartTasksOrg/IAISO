@@ -162,6 +162,9 @@ fuzz:
 	clang -g -O1 -fsanitize=fuzzer,address,undefined -D_POSIX_C_SOURCE=200809L $(INC) tests/fuzz/fuzz_replay.c $(CORE) $(HW) $(LDLIBS) -o $(B)/fuzz/fuzz_replay
 	cp tests/fixtures/*.csv $(B)/fuzz/corpus_replay/
 	cd $(B)/fuzz && ./fuzz_replay -max_total_time=$${FUZZ_SECONDS:-60} -rss_limit_mb=2048 -print_final_stats=1 corpus_replay
+	@mkdir -p $(B)/fuzz/corpus_emi
+	clang -g -O1 -fsanitize=fuzzer,address,undefined -D_POSIX_C_SOURCE=200809L $(INC) tests/fuzz/fuzz_emi.c $(CORE) $(HW) $(LDLIBS) -o $(B)/fuzz/fuzz_emi
+	cd $(B)/fuzz && ./fuzz_emi -max_total_time=$${FUZZ_SECONDS:-60} -rss_limit_mb=2048 -print_final_stats=1 corpus_emi
 
 tsan:
 	@mkdir -p $(B)/tsan

@@ -27,6 +27,31 @@
 #include <windows.h>
 #endif
 
+/* WIN-D03 (battle 3 round 2 review): the trust rule for vendor DLLs on Windows, portable so it is unit-tested on
+ * every platform. Trusted: directly in the system directory, or anywhere under <system>\DriverStore\FileRepository\...
+ * (where DCH display drivers keep nvml.dll). Both are writable only by administrators and TrustedInstaller.
+ * Comparison is ASCII case-insensitive; '/' separators, '..' segments and UNC or device prefixes are refused. */
+static int ieq_prefix(const char *s, const char *p) {
+    for (; *p; s++, p++) {
+        char a = *s, b = *p;
+        if (a >= 'A' && a <= 'Z') a = (char)(a + 32);
+        if (b >= 'A' && b <= 'Z') b = (char)(b + 32);
+        if (a != b) return 0;
+    }
+    return 1;
+}
+int iaiso_win_path_trusted(const char *module_path, const char *system_dir) {
+    if (!module_path || !system_dir || !system_dir[0] || strchr(module_path, '/') || strstr(module_path, "..")) return 0;
+    if (!strncmp(module_path, "\\\\", 2)) return 0;   /* device (\\?\, \\.\) and UNC paths */
+    size_t sl = strlen(system_dir);
+    if (system_dir[sl - 1] == '\\') sl--;
+    if (strlen(module_path) <= sl + 1 || !ieq_prefix(module_path, system_dir) || module_path[sl] != '\\') return 0;
+    const char *rest = module_path + sl + 1;
+    if (!strchr(rest, '\\')) return 1;                              /* directly in System32 */
+    static const char store[] = "DriverStore\\FileRepository\\";
+    return ieq_prefix(rest, store) && strlen(rest) > sizeof store - 1 && rest[sizeof store - 1] != '\\';
+}
+
 static void set_err(char *err, const char *fmt, const char *a, const char *b) {
     if (err) snprintf(err, IAISO_ERR_LEN, fmt, a ? a : "", b ? b : "");
 }
@@ -181,18 +206,19 @@ static void *sym(void *lib, const char *name) {
     memcpy(&v, &f, sizeof v);
     return v;
 }
-/* HW-D01 on Windows: MEASURED only when the module that exports the energy symbol lives directly in the system
- * directory (writable by administrators and TrustedInstaller only). Anywhere else the readings are SIMULATED. */
+/* HW-D01 on Windows: MEASURED only when the module that exports the energy symbol lives in a directory that only
+ * administrators and TrustedInstaller can write (iaiso_win_path_trusted). Anywhere else the readings are SIMULATED. */
 static int library_trusted(void *fn_addr) {
     HMODULE m = NULL;
     WCHAR mod[MAX_PATH], sys[MAX_PATH];
+    char m8[3 * MAX_PATH], s8[3 * MAX_PATH];
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             (LPCWSTR)fn_addr, &m)) return 0;
     DWORD ml = GetModuleFileNameW(m, mod, MAX_PATH), sl = GetSystemDirectoryW(sys, MAX_PATH);
-    if (!ml || ml >= MAX_PATH || !sl || sl >= MAX_PATH || ml <= sl + 1) return 0;
-    if (CompareStringOrdinal(mod, (int)sl, sys, (int)sl, TRUE) != CSTR_EQUAL || mod[sl] != L'\\') return 0;
-    for (DWORD i = sl + 1; i < ml; i++) if (mod[i] == L'\\' || mod[i] == L'/') return 0;   /* directly in System32 */
-    return 1;
+    if (!ml || ml >= MAX_PATH || !sl || sl >= MAX_PATH) return 0;
+    if (!WideCharToMultiByte(CP_UTF8, 0, mod, -1, m8, (int)sizeof m8, NULL, NULL) ||
+        !WideCharToMultiByte(CP_UTF8, 0, sys, -1, s8, (int)sizeof s8, NULL, NULL)) return 0;
+    return iaiso_win_path_trusted(m8, s8);
 }
 #else
 #define NVML_DEFAULT_LIB "libnvidia-ml.so.1"

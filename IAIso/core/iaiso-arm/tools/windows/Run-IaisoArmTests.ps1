@@ -38,11 +38,13 @@ foreach ($line in Get-Content $sums) {
 if ($bad.Count) { throw "kit integrity check failed: $($bad -join ', ')" }
 Write-Log "kit integrity: ok"
 
-# 2. machine facts (read-only WMI/CIM queries)
-$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
-$os = Get-CimInstance Win32_OperatingSystem
-$gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object { @{ name = $_.Name; driver = $_.DriverVersion } })
-$elevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+# 2. machine facts (read-only WMI/CIM queries). WIN-D04: a restricted account or a missing CIM service must not stop
+#    the tests, so each fact falls back to "unknown" and the reason is logged.
+function Get-Fact([scriptblock]$q, $fallback) { try { & $q } catch { Write-Log "fact unavailable: $($_.Exception.Message)"; $fallback } }
+$cpu = Get-Fact { Get-CimInstance Win32_Processor | Select-Object -First 1 } $null
+$os = Get-Fact { Get-CimInstance Win32_OperatingSystem } $null
+$gpus = @(Get-Fact { Get-CimInstance Win32_VideoController | ForEach-Object { @{ name = $_.Name; driver = $_.DriverVersion } } } @())
+$elevated = Get-Fact { ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } $null
 
 # 3. tests
 $bin = Join-Path $kit "bin"
@@ -57,8 +59,13 @@ $results = @()
 $fleet = $null; $probe = $null
 foreach ($r in $runs) {
     $exe = Join-Path $bin $r.exe
-    $out = & $exe @($r.args) 2>&1 | Out-String
-    $rc = $LASTEXITCODE
+    # WIN-D04: in Windows PowerShell 5.1, stderr from a native program redirected with 2>&1 becomes an error record,
+    # and with ErrorActionPreference=Stop the first stderr line would abort the whole run. Continue while it runs;
+    # the exit code decides pass or fail.
+    $saved = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try { $out = & $exe @($r.args) 2>&1 | ForEach-Object { "$_" } | Out-String; $rc = $LASTEXITCODE }
+    finally { $ErrorActionPreference = $saved }
     Write-Log "== $($r.name) (exit $rc)"
     Write-Log $out.TrimEnd()
     $results += @{ name = $r.name; exit = $rc; ok = ($rc -eq 0) }
@@ -72,9 +79,9 @@ $summary = [ordered]@{
     suite      = "iaiso-arm-windows"
     utc        = $stamp
     host       = $env:COMPUTERNAME
-    os         = "$($os.Caption) $($os.Version)"
-    cpu        = $cpu.Name.Trim()
-    cores      = $cpu.NumberOfCores
+    os         = $(if ($os) { "$($os.Caption) $($os.Version)" } else { "unknown" })
+    cpu        = $(if ($cpu) { "$($cpu.Name)".Trim() } else { "unknown" })
+    cores      = $(if ($cpu) { $cpu.NumberOfCores } else { $null })
     gpus       = $gpus
     elevated   = $elevated
     ok         = $all

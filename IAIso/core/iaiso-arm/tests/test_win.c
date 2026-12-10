@@ -99,6 +99,32 @@ static void test_parser(void) {
     CHECK(big > 66000000000000000ULL && big < 66500000000000000ULL, "no overflow at 2^64 pWh: %llu", (unsigned long long)big);
 }
 
+static void test_trust_rule(void) {
+    const char *sys = "C:\\Windows\\system32";
+    CHECK(iaiso_win_path_trusted("C:\\WINDOWS\\SYSTEM32\\nvml.dll", sys), "directly in System32, any case");
+    CHECK(iaiso_win_path_trusted("C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64_1\\nvml.dll", sys),
+          "DCH DriverStore copy");
+    CHECK(iaiso_win_path_trusted("C:\\Windows\\system32\\nvml.dll", "C:\\Windows\\system32\\"), "trailing separator in system dir");
+    CHECK(!iaiso_win_path_trusted("C:\\Windows\\System32\\spool\\drivers\\color\\nvml.dll", sys), "writable System32 subfolder refused");
+    CHECK(!iaiso_win_path_trusted("C:\\Windows\\System32\\DriverStore\\nvml.dll", sys), "DriverStore root is not FileRepository");
+    CHECK(!iaiso_win_path_trusted("C:\\Windows\\System32\\DriverStore\\FileRepository\\..\\..\\Temp\\nvml.dll", sys), "dot-dot refused");
+    CHECK(!iaiso_win_path_trusted("C:\\Windows\\System32Evil\\nvml.dll", sys), "prefix lookalike refused");
+    CHECK(!iaiso_win_path_trusted("C:\\Users\\me\\nvml.dll", sys), "user folder refused");
+    CHECK(!iaiso_win_path_trusted("\\\\?\\C:\\Windows\\System32\\nvml.dll", sys), "device path refused");
+    CHECK(!iaiso_win_path_trusted("C:/Windows/System32/nvml.dll", sys), "forward slashes refused");
+    CHECK(!iaiso_win_path_trusted("C:\\Windows\\System32", sys) && !iaiso_win_path_trusted("C:\\Windows\\System32\\", sys), "the directory itself");
+    CHECK(!iaiso_win_path_trusted(NULL, sys) && !iaiso_win_path_trusted("x", "") && !iaiso_win_path_trusted("x", NULL), "null and empty");
+}
+
+/* JSON string body: quotes, backslashes and control characters escaped (WIN-D05) */
+static void json_body(const char *s) {
+    for (; *s; s++) {
+        if (*s == '"' || *s == '\\') printf("\\%c", *s);
+        else if ((unsigned char)*s < 32) printf("\\u%04x", (unsigned)(unsigned char)*s);
+        else putchar(*s);
+    }
+}
+
 static const char *kind(int k) { return k == 0 ? "measured" : k == 1 ? "simulated" : k == 2 ? "replayed" : "emulated"; }
 
 static void test_platform(void) {
@@ -142,9 +168,13 @@ static void test_platform(void) {
     const char *nvml_kind = "none";
     if (nvml_ok) { nvml_kind = kind(p.kind); if (p.close) p.close(&p); }
     else CHECK(!strncmp(nvml_why, "nvml:", 5), "nvml failure names a reason: %s", nvml_why);
-    printf("fleet: {\"os\":\"windows\",\"wincycles_delta\":%llu,\"emi\":%s,\"emi_name\":\"%s\",\"emi_delta_uj\":%llu,"
-           "\"emi_why\":\"%s\",\"nvml\":%s,\"nvml_kind\":\"%s\",\"nvml_why\":\"%s\"}\n",
-           cyc, emi_ok ? "true" : "false", emi_name, emi_uj, emi_why, nvml_ok ? "true" : "false", nvml_kind, nvml_why);
+    printf("fleet: {\"os\":\"windows\",\"wincycles_delta\":%llu,\"emi\":%s,\"emi_name\":\"", cyc, emi_ok ? "true" : "false");
+    json_body(emi_name);
+    printf("\",\"emi_delta_uj\":%llu,\"emi_why\":\"", emi_uj);
+    json_body(emi_why);
+    printf("\",\"nvml\":%s,\"nvml_kind\":\"%s\",\"nvml_why\":\"", nvml_ok ? "true" : "false", nvml_kind);
+    json_body(nvml_why);
+    printf("\"}\n");
 #else
     CHECK(iaiso_hw_wincycles_provider(&p, err) != 0 && strstr(err, "Windows only"), "wincycles refused off Windows: %s", err);
     CHECK(iaiso_hw_emi_provider(&p, "*", err) != 0 && strstr(err, "Windows only"), "emi refused off Windows: %s", err);
@@ -152,12 +182,13 @@ static void test_platform(void) {
     iaiso_handle *h = iaiso_capi_new("", "", "wincycles", "x", 1, NULL, NULL, e2, sizeof e2);
     CHECK(!h && strstr(e2, "Windows only"), "capi names the reason: %s", e2);
     iaiso_capi_free(h);
-    (void)emi_why; (void)nvml_why; (void)kind;
+    (void)emi_why; (void)nvml_why; (void)kind; (void)json_body;
 #endif
 }
 
 int main(void) {
     test_parser();
+    test_trust_rule();
     test_platform();
     printf("test_win: %s (%d failure(s))\n", failures ? "FAILED" : "ok", failures);
     return failures ? 1 : 0;

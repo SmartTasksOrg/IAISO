@@ -31,4 +31,6 @@ int iaiso_emi_sum_measurement(const iaiso_emi_layout *l, const uint8_t *data, si
 uint64_t iaiso_emi_pwh_to_uj(uint64_t pwh);
 /* Monotonic nanoseconds on every hosted platform (CLOCK_MONOTONIC, or QueryPerformanceCounter on Windows). */
 uint64_t iaiso_mono_ns(void);
+/* WIN-D03: 1 when a vendor DLL path is in an administrator-only system location (see hw_energy.c). */
+int iaiso_win_path_trusted(const char *module_path, const char *system_dir);
 #endif
