@@ -194,6 +194,9 @@ stay empty on Windows. EMI energy is host-wide like RAPL (threat AT15). Status: 
 NVML and the cycle counter are validated per machine by the fleet lab, and none were run on physical Windows
 hardware during the battle.
 
+Per-machine status: [`docs/HARDWARE_MATRIX.md`](docs/HARDWARE_MATRIX.md). How results are gathered:
+[`docs/FLEET_LAB.md`](docs/FLEET_LAB.md).
+
 ## Upper layers: binding, fleet, organisation, jurisdiction
 
 **Python.** `python/iaiso_arm` wraps the flat C API (`include/iaiso_capi.h`) with ctypes:

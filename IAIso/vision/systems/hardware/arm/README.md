@@ -1,5 +1,11 @@
 # IAIso v5.0 + Arm Integration
 
+> **Vision document.** This page describes intended Arm integration; its code samples are illustrative and not
+> part of any package. What is implemented and tested today: [`core/iaiso-arm`](../../../../core/iaiso-arm/) Layer 0
+> (PMU through perf, generic timer, MPAM via resctrl, CCA binding) and [`core/iaiso-integrations`](../../../../core/iaiso-integrations/) (the same governor and checks on Arm hosts). Per-machine status:
+> [`HARDWARE_MATRIX.md`](../../../../core/iaiso-arm/docs/HARDWARE_MATRIX.md). (Battle 3, B3-DOC-D01.)
+
+
 **System Type**: hardware
 **Deployment**: processors
 **Scale**: edge
