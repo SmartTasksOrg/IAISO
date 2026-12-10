@@ -107,7 +107,8 @@ IAIso v5.0 contains SDK source and integration designs for the world's most-used
 | **Ruby** | `iaiso-ruby` | from source: `IAIso/core/iaiso-ruby` | source only, not published |
 | **Rust** | `iaiso-rs` | from source: `IAIso/core/iaiso-rust` | source only, not published |
 | **Swift** | `IAIsoCore` | from source: `IAIso/core/iaiso-swift` | source only, not published |
-| **C99 (Arm stack)** | `iaiso-arm` (C library + `iaiso_arm` Python binding) | from source: `IAIso/core/iaiso-arm` (`make`) | source only, not published; experimental `0.1.0` |
+| **C99 (Arm stack)** | `iaiso-arm` (C library + `iaiso_arm` Python binding) | from source: `IAIso/core/iaiso-arm` (`make`) | source only, not published; experimental `0.2.0` |
+| **Python (OT, CNC, agent frameworks)** | `iaiso-integrations` | from source: `IAIso/core/iaiso-integrations` | source only, not published (do not install by name); experimental `0.1.0` |
 
 ### Arm support (experimental)
 
@@ -124,11 +125,28 @@ and binds the governor's configuration and jurisdiction profiles into a CCA atte
 | Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76) | 107/107 natively; `perf` cycles, instructions and backend stalls read as `measured` |
 | GitHub native Arm runner | set up to run on every pull request (`arm-port` job in `.github/workflows/ci.yml`); first results pending |
 
-Measured on a Raspberry Pi 5, one governed step costs about 5 µs (pressure engine 2.5 µs).
+Layer 0 is not Arm-only since 0.2.0: the same library reads energy through RAPL on Intel and AMD and through NVML on
+NVIDIA GPUs, so a step can cost joules as well as cycles (tested on fixtures and a stub library; no real RAPL host or
+GPU yet). Measured on a Raspberry Pi 5, one governed step costs about 5 µs (pressure engine 2.5 µs).
 **Not yet shown:** server-class Neoverse silicon, MPAM, CCA attestation, RS256 consent tokens, calibrated physical
 coefficients, and enforcement on real hardware. Each gate and its evidence is listed in
 [`RELEASE_GATES.md`](IAIso/core/iaiso-arm/docs/RELEASE_GATES.md); the board runs are in
 [`evidence/silicon/`](IAIso/core/iaiso-arm/evidence/silicon/2026-12-07-raspberry-pi/).
+
+### OT/SCADA, CNC machine tools and AI agent frameworks (experimental)
+
+[`IAIso/core/iaiso-integrations`](IAIso/core/iaiso-integrations/) governs the places agents act, with one decision
+path (allow, escalate, deny, locked), single-use approvals bound to the exact action, and a hash-chained audit:
+
+| Area | What is there | Proven on |
+|---|---|---|
+| OT/SCADA | conduit gateway for setpoint writes (bounds, step, rate, stale data locks, dry run by default); OPC UA and Modbus | asyncua and pymodbus simulators |
+| CNC | MTConnect and umati readers; NC program checks (ISO G-code, HEIDENHAIN Klartext subset); governed upload | simulators; HEIDENHAIN mapping unverified |
+| Agent frameworks | MCP governing gateway, LangGraph, CrewAI, AutoGen, AG2, OpenAI Agents SDK, Claude Agent SDK, SmartGate / SmartFabric / SmartAgency | each framework's real tool-call path at pinned versions; no live model |
+| Kits | read-only kits (code) for a PLC / OPC UA device and a HEIDENHAIN control; written procedures for an x86 box and an NVIDIA GPU (`iaiso-arm` probe and `tools/ci_run.sh`); a bundler that redacts results | ready to run; no site results yet |
+
+IAIso is not a safety function: interlocks, SIS, e-stop and safe torque off stay outside it. Release decision, gates
+and what is not proven: [`RELEASE_GATES.md`](IAIso/core/iaiso-integrations/docs/RELEASE_GATES.md).
 
 ### E-Commerce & CMS Platforms
 
