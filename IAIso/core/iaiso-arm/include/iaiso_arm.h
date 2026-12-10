@@ -259,6 +259,13 @@ int iaiso_hw_combo_provider(iaiso_hw_provider *p, iaiso_hw_provider *children, i
 int iaiso_hw_wincycles_provider(iaiso_hw_provider *p, char *err);
 int iaiso_hw_emi_provider(iaiso_hw_provider *p, const char *channels, char *err);
 
+/* 0.3.0 AMD (battle 3 round 4, GPU-D02). amdsmi: AMD GPUs through libamd_smi.so (dlopen, Linux bare metal),
+ * cumulative energy in microjoules; device_index -1 = all AMD GPUs. MEASURED only from a root-owned library, else
+ * SIMULATED. Not validated on Radeon hardware. Returns -1 with err "... Linux only" elsewhere. */
+int iaiso_hw_amdsmi_provider(iaiso_hw_provider *p, const char *lib_path, int device_index, char *err);
+/* CPU vendor ("GenuineIntel", "AuthenticAMD", "arm-impl-0x41") and brand string for fleet records; 0 ok, -1 unknown. */
+int iaiso_hw_cpu_info(char vendor[16], char brand[64]);
+
 /* Physical-channel metadata (IPC, backend-stall share) for the "complexity signature" (ARM-R08: metadata only). */
 typedef struct {
     double ipc, stall_share, freq_ratio; int have_ipc, have_stall, have_freq;

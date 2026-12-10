@@ -161,7 +161,8 @@ not only cycles:
 | `rapl` / `rapl:<sysfs-root>` | Linux powercap `<vendor>-rapl:N` package zones (`energy_uj`, wraparound at `max_energy_range_uj`) on Intel and AMD | energy (joules) | `measured` on `/sys`, `simulated` for any other root |
 | `nvml` / `nvml:<gpu-index>` | `libnvidia-ml.so.1` loaded at run time (`nvmlDeviceGetTotalEnergyConsumption`); no build dependency | energy (joules) | `measured`, or `simulated` when the library is the test stub |
 | `combo:<p>,<p>[,thermal]` | up to 4 providers merged (cycles from the first that has them, energy summed); `thermal` attaches the hottest hwmon sensor | union | the least trustworthy child's label |
-| `auto+energy` | `perf`, plus RAPL, NVML and thermal metadata where present | union | as above |
+| `amdsmi` / `amdsmi:<gpu-index>` | AMD Radeon/Instinct through `libamd_smi.so` loaded at run time (`amdsmi_get_energy_count`; Linux bare metal) | energy (joules) | `measured` from a root-owned library, `simulated` for the test stub; **not validated on Radeon hardware** |
+| `auto+energy` | `perf`, plus RAPL, NVML, AMD SMI and thermal metadata where present | union | as above |
 
 The physical work unit gains `energy_uj / 1e6 * c_energy` (1 unit per joule, a placeholder until calibrated). The
 signature reports power in watts and instructions per joule. Temperature is metadata only: it never adds pressure.

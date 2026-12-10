@@ -14,7 +14,7 @@ QEMU    ?= qemu-aarch64-static
 CFLAGS  ?= -std=c99 -O2 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -D_POSIX_C_SOURCE=200809L
 INC      = -Iinclude
 CORE     = src/json.c src/crypto.c src/pressure.c src/consent.c src/policy.c
-HW       = $(wildcard src/hw.c src/hw_energy.c src/hw_win.c src/governor.c src/attest.c src/profile.c src/capi.c)
+HW       = $(wildcard src/hw.c src/hw_energy.c src/hw_win.c src/hw_amd.c src/governor.c src/attest.c src/profile.c src/capi.c)
 LDLIBS   = -lm -ldl
 B        = build
 
@@ -65,14 +65,20 @@ $(B)/host/test_energy: tests/test_energy.c $(B)/host/libiaiso_arm.a
 	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
 $(B)/host/test_win: tests/test_win.c $(B)/host/libiaiso_arm.a
 	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
+$(B)/host/test_amd: tests/test_amd.c $(B)/host/libiaiso_arm.a
+	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_arm.a $(LDLIBS) -o $@
+$(B)/host/fake_amdsmi.so: tests/stubs/fake_amdsmi.c
+	@mkdir -p $(B)/host
+	$(CC) -O2 -shared -fPIC $< -o $@
 
-test: $(B)/host/conformance $(B)/host/test_core $(B)/host/test_hw $(B)/host/test_profile $(B)/host/probe $(B)/host/test_energy $(B)/host/test_win $(B)/host/fake_nvml.so $(B)/host/fake_nvml_old.so $(B)/host/fake_nvml_impostor.so
+test: $(B)/host/conformance $(B)/host/test_core $(B)/host/test_hw $(B)/host/test_profile $(B)/host/probe $(B)/host/test_energy $(B)/host/test_win $(B)/host/test_amd $(B)/host/fake_amdsmi.so $(B)/host/fake_nvml.so $(B)/host/fake_nvml_old.so $(B)/host/fake_nvml_impostor.so
 	./$(B)/host/conformance $(SPEC) --json $(B)/host/conformance.json
 	./$(B)/host/test_core
 	./$(B)/host/test_hw tests/fixtures
 	./$(B)/host/test_profile profiles
 	./$(B)/host/probe
 	./$(B)/host/test_win
+	./$(B)/host/test_amd $(CURDIR)/$(B)/host/fake_amdsmi.so
 	./$(B)/host/test_energy $(CURDIR)/$(B)/host/fake_nvml.so $(CURDIR)/$(B)/host/fake_nvml_old.so $(CURDIR)/$(B)/host/fake_nvml_impostor.so
 	@if [ "$$(id -u)" = 0 ] && command -v runuser >/dev/null && runuser -u nobody -- test -x $(CURDIR)/$(B)/host/test_energy; then \
 	  echo "test_energy again as nobody (root bypasses file modes; this covers the RAPL permission-denied path)"; \
@@ -127,13 +133,17 @@ sanitize:
 	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
 	  tests/test_win.c $(CORE) $(HW) $(LDLIBS) -o $(B)/san/test_win
 	./$(B)/san/test_win
+	$(CC) -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -D_POSIX_C_SOURCE=200809L $(INC) \
+	  tests/test_amd.c $(CORE) $(HW) $(LDLIBS) -o $(B)/san/test_amd
+	$(MAKE) -s $(B)/host/fake_amdsmi.so
+	./$(B)/san/test_amd $(CURDIR)/$(B)/host/fake_amdsmi.so
 
 # Windows (battle 3, WIN-D01). Any MinGW-w64 C compiler works; `zig cc -target x86_64-windows-gnu` is what CI and the
 # battle used (WINCC="python -m ziglang cc -target x86_64-windows-gnu"). Static, so the binaries need no MinGW DLLs.
 WINCC   ?= x86_64-w64-mingw32-gcc
 WINLIBS  = -lbcrypt -lsetupapi
 WINFLAGS = -std=c99 -O2 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -Werror
-WINTESTS = conformance test_core test_profile test_win
+WINTESTS = conformance test_core test_profile test_win test_amd
 $(B)/windows/%.exe: tests/%.c $(CORE) $(HW) include/iaiso_arm.h
 	@mkdir -p $(B)/windows
 	$(WINCC) $(WINFLAGS) -Wno-conversion $(INC) -static $< $(CORE) $(HW) $(WINLIBS) -o $@

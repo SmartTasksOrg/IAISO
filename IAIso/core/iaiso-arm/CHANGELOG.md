@@ -29,8 +29,17 @@
   WIN-D04 the PowerShell runner no longer aborts on a test's stderr under Windows PowerShell 5.1 and tolerates
   missing CIM facts. WIN-D05 the `fleet:` line escapes JSON. WIN-D06 libFuzzer target `fuzz_emi` (EMI parser and the
   trust rule) in `make fuzz`; `stddef.h` included for MSVC.
+- AMD and CPU identification (battle 3, round 4, GPU-D02): provider `amdsmi` / `amdsmi:<gpu-index>` reads AMD
+  Radeon and Instinct energy through `libamd_smi.so`, loaded at run time on Linux bare metal. Energy is the
+  accumulator times the counter resolution, in microjoules, with fractions carried between reads. The provider is
+  `measured` only from a root-owned library, and the test stub is always `simulated`. `auto+energy` adds it when
+  present. `iaiso_hw_cpu_info` reports the CPUID vendor and brand on x86 (Intel, AMD), or the MIDR implementer on
+  Arm Linux; the probe prints both. Tests: `test_amd` against `tests/stubs/fake_amdsmi.c`, in `make test`,
+  `make sanitize` and the Windows kit. Windows Radeon through ADLX is not built: the pinned SDK files lack `ADLX.h`
+  and the init helper, so it could not even be compile-checked.
 - Not yet proven: nothing in this release has run on a physical Windows machine inside the battle (Wine could not
-  start in the build sandbox). EMI and NVML on Windows are unvalidated until a fleet result exists.
+  start in the build sandbox). EMI and NVML on Windows, and `amdsmi` on any Radeon, are unvalidated until a fleet
+  result exists.
 
 ## 0.2.0 (experimental)
 

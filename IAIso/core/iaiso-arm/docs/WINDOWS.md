@@ -11,7 +11,8 @@ Battle 3, round 2 (decision WIN-D01). This page covers building, testing and wha
 | Layer 0 work counter | `wincycles` (QueryProcessCycleTime) |
 | CPU package energy | `emi` (Energy Meter Interface) |
 | NVIDIA GPU energy | `nvml` (nvml.dll from System32) |
-| resctrl, perf, RAPL powercap, hwmon thermal | Linux only; they report "unavailable" with a reason |
+| resctrl, perf, RAPL powercap, hwmon thermal, AMD SMI | Linux only; they report "unavailable" with a reason |
+| AMD Radeon on Windows (ADLX) | Not built. The pinned ADLX files lack `ADLX.h` and the initialisation helper, so the C vtable calls could not be compile-checked. Building it untested risked a wrong vtable offset crashing the governed process |
 | CCA attestation | Linux realm guests only |
 | Python binding | Loads `iaiso_arm.dll` from `IAISO_ARM_LIB` (absolute path), the package folder or `build/windows` |
 

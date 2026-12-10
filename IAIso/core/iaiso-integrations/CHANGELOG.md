@@ -23,6 +23,11 @@ Battle 3, round 3 (decision GPU-D01). Every change a governed STAPP.
   `backpressure_check` adds risk from the waiting queue and escalates when the KV cache is full.
 - Tests: `test_gpu.py` and `test_inference.py`. They use a C stub NVML built at test time and a real local HTTP
   server.
+- `gpu.AmdSmiBackend` (round 4, GPU-D02): AMD GPUs through `libamd_smi.so` (ctypes, Linux bare metal). It reads
+  the energy counter only; power, temperature and board names stay `None` until they are checked on a real board.
+  The same trust labels apply, and the test stub is always `simulated`. The actuator refuses AMD GPUs (no power
+  limits exposed). `iaiso-gpu probe` adds an `amd` section with `validated_on_hardware: false`. Tests in
+  `test_amd.py` run against `tests/stubs/fake_amdsmi.c`.
 - Round 3 review: GPU-D04 a power estimate is not integrated across a gap longer than `max_estimate_gap_s` (default
   10 s); the window reports quality `gap` and 0 J. GPU-D05 one failing GPU no longer stops the others being read and
   kept fresh; the first error is still raised. Both have tests that failed before the fix.

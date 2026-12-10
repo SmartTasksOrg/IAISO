@@ -24,12 +24,18 @@ static void json_str(const char *s) {
     putchar('"');
 }
 
-#define NP 7
+#define NP 8
 int main(int argc, char **argv) {
     const char *resctrl = argc > 1 ? argv[1] : "/sys/fs/resctrl";
     iaiso_hw_provider p;
     iaiso_hw_snapshot a, b;
-    printf("{\"version\":\"%s\",\"os\":\"%s\",\"arch\":\"%s\",\"providers\":[", IAISO_ARM_VERSION, OS_NAME,
+    char vendor[16], brand[64];
+    iaiso_hw_cpu_info(vendor, brand);
+    printf("{\"version\":\"%s\",\"os\":\"%s\",\"cpu_vendor\":", IAISO_ARM_VERSION, OS_NAME);
+    json_str(vendor);
+    printf(",\"cpu_brand\":");
+    json_str(brand);
+    printf(",\"arch\":\"%s\",\"providers\":[",
 #if defined(__aarch64__) || defined(_M_ARM64)
            "aarch64"
 #elif defined(__x86_64__) || defined(_M_X64)
@@ -42,7 +48,7 @@ int main(int argc, char **argv) {
     struct { const char *name; int ok; char why[IAISO_ERR_LEN]; } r[NP];
     memset(r, 0, sizeof r);
     for (int i = 0; i < NP; i++) {
-        static const char *names[NP] = {"timer", "perf", "resctrl", "rapl", "nvml", "wincycles", "emi"};
+        static const char *names[NP] = {"timer", "perf", "resctrl", "rapl", "nvml", "wincycles", "emi", "amdsmi"};
         r[i].name = names[i];
         int rc;
         switch (i) {
@@ -52,7 +58,8 @@ int main(int argc, char **argv) {
         case 3: rc = iaiso_hw_rapl_provider(&p, NULL, r[i].why); break;
         case 4: rc = iaiso_hw_nvml_provider(&p, NULL, -1, r[i].why); break;
         case 5: rc = iaiso_hw_wincycles_provider(&p, r[i].why); break;
-        default: rc = iaiso_hw_emi_provider(&p, NULL, r[i].why); break;
+        case 6: rc = iaiso_hw_emi_provider(&p, NULL, r[i].why); break;
+        default: rc = iaiso_hw_amdsmi_provider(&p, NULL, -1, r[i].why); break;
         }
         r[i].ok = rc == 0;
         if (!r[i].ok) continue;

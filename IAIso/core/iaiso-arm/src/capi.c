@@ -40,7 +40,7 @@ static int cfg_from(const char *json, int physical, iaiso_config *c, char *err) 
 }
 
 /* One provider from a spec: perf | timer | simulated | replay:<csv> | resctrl:<dir> | rapl | rapl:<sysfs-root> |
- * nvml | nvml:<gpu-index> | wincycles | emi | emi:<channel-substrings> (0.3.0, Windows). Returns 0 or -1 with e filled. */
+ * nvml | nvml:<gpu-index> | wincycles | emi | emi:<channel-substrings> (0.3.0, Windows) | amdsmi | amdsmi:<gpu-index>. Returns 0 or -1 with e filled. */
 static int open_one(const char *p, iaiso_hw_provider *hw, char *e) {
     int rc = -1;
     if (!strncmp(p, "replay:", 7)) rc = iaiso_hw_replay_provider(hw, p + 7);
@@ -52,6 +52,13 @@ static int open_one(const char *p, iaiso_hw_provider *hw, char *e) {
     else if (!strncmp(p, "rapl:", 5)) return iaiso_hw_rapl_provider(hw, p + 5, e);
     else if (!strcmp(p, "nvml")) return iaiso_hw_nvml_provider(hw, NULL, -1, e);
     else if (!strcmp(p, "wincycles")) return iaiso_hw_wincycles_provider(hw, e);
+    else if (!strcmp(p, "amdsmi")) return iaiso_hw_amdsmi_provider(hw, NULL, -1, e);
+    else if (!strncmp(p, "amdsmi:", 7)) {
+        char *end = NULL;
+        long i = strtol(p + 7, &end, 10);
+        if (!end || *end || i < 0 || i > 64) { snprintf(e, IAISO_ERR_LEN, "amdsmi:<gpu-index> expects 0..64"); return -1; }
+        return iaiso_hw_amdsmi_provider(hw, NULL, (int)i, e);
+    }
     else if (!strcmp(p, "emi")) return iaiso_hw_emi_provider(hw, NULL, e);
     else if (!strncmp(p, "emi:", 4)) return iaiso_hw_emi_provider(hw, p + 4, e);
     else if (!strncmp(p, "nvml:", 5)) {
@@ -88,6 +95,7 @@ static int open_combo(const char *list, int auto_energy, iaiso_hw_provider *hw, 
         if (iaiso_hw_rapl_provider(&kids[n], NULL, NULL) == 0) n++;
         else if (iaiso_hw_emi_provider(&kids[n], NULL, NULL) == 0) n++;   /* Windows package energy (WIN-D01) */
         if (iaiso_hw_nvml_provider(&kids[n], NULL, -1, NULL) == 0) n++;
+        if (n < IAISO_HW_COMBO_MAX && iaiso_hw_amdsmi_provider(&kids[n], NULL, -1, NULL) == 0) n++;   /* GPU-D02 */
         int32_t t;
         if (iaiso_hw_thermal_max(NULL, &t) == 0) thermal = "";
     } else {

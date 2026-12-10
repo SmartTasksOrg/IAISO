@@ -53,6 +53,7 @@ $runs = @(
     @{ name = "test_core";   exe = "test_core.exe";   args = @() },
     @{ name = "test_profile"; exe = "test_profile.exe"; args = @((Join-Path $kit "profiles")) },
     @{ name = "test_win";    exe = "test_win.exe";    args = @() },
+    @{ name = "test_amd";    exe = "test_amd.exe";    args = @() },
     @{ name = "probe";       exe = "probe.exe";       args = @() }
 )
 $results = @()

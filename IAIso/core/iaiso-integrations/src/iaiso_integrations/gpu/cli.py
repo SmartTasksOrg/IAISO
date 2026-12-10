@@ -12,6 +12,7 @@ import sys
 import time
 
 from . import nvml as _nvml
+from .amd import AmdSmiBackend
 from .backends import NvmlBackend, SimulatedBackend
 from .monitor import GpuMonitor
 
@@ -25,9 +26,32 @@ def _backend(a):
     return NvmlBackend(a.lib)
 
 
+def probe_amd(a) -> dict:
+    """GPU-D02: AMD GPUs through AMD SMI (Linux). Energy counter only; not validated on Radeon hardware."""
+    try:
+        b = AmdSmiBackend(getattr(a, "amd_lib", None))
+    except Exception as e:
+        return {"available": False, "why": str(e)}
+    try:
+        m = GpuMonitor(b)
+        m.poll()
+        time.sleep(max(0.05, a.seconds))
+        rs = {r.index: r for r in m.poll()}
+        return {"available": True, "ok": True, "label": b.label, "library": b.source, "validated_on_hardware": False,
+                "devices": [{"index": d.index, "energy_counter": d.energy_counter, "energy_quality": rs[d.index].energy_quality,
+                             "energy_j": round(rs[d.index].delta_j, 3), "window_s": round(rs[d.index].window_s, 3)}
+                            for d in m.devices.values()]}
+    except Exception as e:
+        return {"available": True, "ok": False, "why": f"{type(e).__name__}: {e}"}
+    finally:
+        b.close()
+
+
 def probe(a) -> dict:
     out = {"schema": "iaiso-fleet-result/1", "suite": "iaiso-gpu-probe", "host": platform.node(),
            "os": f"{platform.system()} {platform.release()}"}
+    if not a.simulated:
+        out["amd"] = probe_amd(a)
     try:
         b = _backend(a)
     except _nvml.NvmlError as e:
@@ -67,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("probe", "watch"):
         s = sub.add_parser(name)
         s.add_argument("--lib", help="absolute path to the NVML library (default: the driver's)")
+        s.add_argument("--amd-lib", help="absolute path to libamd_smi.so (default: the loader's; probe only)")
         s.add_argument("--simulated", nargs="+", choices=sorted(SimulatedBackend.PRESETS), help="simulated GPUs (labelled)")
         s.add_argument("--seconds", type=float, default=1.0 if name == "probe" else 10.0)
         if name == "watch":

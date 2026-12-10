@@ -53,6 +53,20 @@ iaiso-gpu watch --seconds 30 --interval 1
 
 The fleet lab's `gpu-probe` job runs `iaiso-gpu probe` on every machine.
 
+## AMD GPUs (`AmdSmiBackend`)
+
+```python
+from iaiso_integrations.gpu import AmdSmiBackend, GpuMonitor
+amd = GpuMonitor(AmdSmiBackend(), signals=signals)       # watches gpu.0 ... for AMD GPUs (use signal_prefix="amdgpu" next to NVIDIA)
+```
+
+- This backend reads energy from `amdsmi_get_energy_count` (accumulator times resolution, in microjoules). It works
+  on Linux bare metal with ROCm's AMD SMI installed. AMD documents no energy counter for VM guests.
+- Power, temperature and board names are `None`, and power limits are not exposed (the actuator refuses).
+- Windows Radeon through ADLX is not built.
+- **Not validated on Radeon hardware.** `iaiso-gpu probe` reports `validated_on_hardware: false` until a fleet
+  result exists.
+
 ## Inference servers
 
 ```python
@@ -83,3 +97,4 @@ restart), the monitor re-baselines and counts the restart.
 - MIG and vGPU, NVML per-process utilisation on Windows (WDDM), and power-limit setting on GeForce boards are
   unvalidated until the fleet lab records them.
 - No real vLLM or llama.cpp server was contacted. The metric names come from the pinned docs.
+- AMD SMI was exercised against a stub (`tests/stubs/fake_amdsmi.c`) only.
