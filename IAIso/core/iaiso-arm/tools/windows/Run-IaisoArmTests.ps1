@@ -18,6 +18,7 @@ $ErrorActionPreference = "Stop"
 $kit = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $OutDir) { $OutDir = Join-Path $kit "results" }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+$OutDir = (Resolve-Path -LiteralPath $OutDir).Path   # .NET file calls below must not depend on the current directory
 $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
 $log = Join-Path $OutDir "iaiso-arm-windows-$stamp.log"
 

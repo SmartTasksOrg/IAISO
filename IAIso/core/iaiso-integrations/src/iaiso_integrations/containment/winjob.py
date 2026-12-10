@@ -26,7 +26,8 @@ class _CpuRate(ctypes.Structure):
 
 
 BASIC_ACCOUNTING_SIZE, CPU_RATE_SIZE = ctypes.sizeof(_BasicAccounting), ctypes.sizeof(_CpuRate)
-assert BASIC_ACCOUNTING_SIZE == 48 and CPU_RATE_SIZE == 8, "Job Object structure layout changed"   # B3 verifier F14
+if BASIC_ACCOUNTING_SIZE != 48 or CPU_RATE_SIZE != 8:   # B3 verifier F14 (a raise, not an assert: kept under -O)
+    raise ImportError("Job Object structure layout changed")
 
 
 @dataclass(frozen=True)
