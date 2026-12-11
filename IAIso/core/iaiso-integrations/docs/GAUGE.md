@@ -34,6 +34,10 @@ weight above is a placeholder until it is calibrated on real traces (B4-IPG-Q01)
 - Adapters never raise for a missing source and never invent a value: what they could not read is in `unavailable`.
   List the signals that matter for a node in the profile's `required`; under the default `fail_closed` policy a
   missing required signal drives the gauge to 1.
+- On malformed or hostile input, parsers (`parse_*`, `from_sonic`, `GaugeProfile.from_json`, `report_from_gpu_sample`)
+  raise `ValueError` and nothing else; readers and samplers list what they could not use in `unavailable`. An adapter
+  that raises anyway is reported by `NodeGauge` as `adapter.<n>.<name>` and treated as a missing required signal:
+  under `fail_closed` the node reads 1, under `exclude` it is listed in `missing`. Roll-ups count both per group.
 
 ## Nodes, fleets, jurisdictions
 

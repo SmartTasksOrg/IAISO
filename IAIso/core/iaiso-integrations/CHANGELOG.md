@@ -8,6 +8,13 @@ Pressure Gauge adapters, experimental ([docs/GAUGE.md](docs/GAUGE.md)): `gauge` 
 (accelerator report contract; GPUs as first implementer), `gauge.vmware` (vSphere), `gauge.fleet` (node gauge, roll-up,
 tighten-only gauge profiles); `tools/gauge_live_check.py`. Tests run with the in-tree `iaiso` (it has `iaiso.gauge`).
 
+Independent-verifier fixes (battle 4): parsers raise only `ValueError` and readers never raise on hostile input; parts
+of storcli, lpfc and vSphere data that cannot be read are listed in `unavailable`; **behaviour change:** an adapter
+that raises now counts as a missing required signal, so under `fail_closed` the node reads 1 (it was left out), and
+roll-ups count unavailable signals and adapter failures; `run_trusted` checks the resolved file and every directory
+above it and bounds a tool's output (8 MiB); SONiC pool names are sanitised and `[BUFFER_POOL|x]` references resolve;
+devlink counts that are not integers keep the reporter's state.
+
 ## 0.3.0 (experimental)
 
 GPU code by vendor, to match the hardware layer (`iaiso-hw` 0.4.0). Layout only; every public name is unchanged.

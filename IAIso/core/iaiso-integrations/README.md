@@ -57,7 +57,7 @@ python -m iaiso_integrations.ot.demo        # tank + pump over OPC UA; ends with
 ## Tests
 
 ```bash
-cd IAIso/core/iaiso-integrations && PYTHONPATH=src:../iaiso-python python -m pytest -q tests   # 517 tests in battle 4 (some skip without cgroup v2 or root), including hypothesis fuzzing
+cd IAIso/core/iaiso-integrations && PYTHONPATH=src:../iaiso-python python -m pytest -q tests   # 553 tests locally in battle 4 (some skip without cgroup v2 or root), including hypothesis fuzzing
 PYTHONPATH=src python -m pytest -q tests_crewai                                      # in a separate environment with [crewai]
 ```
 

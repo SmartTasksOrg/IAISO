@@ -3,7 +3,11 @@
 ## Unreleased (battle 4)
 
 - `iaiso_gauge_evaluate_json` / `iaiso_gauge_aggregate_json`: the IAIso Pressure Gauge 1.0 in C99 (`src/core/gauge.c`); the
-  conformance runner gains a `gauge` section: 175/175 on x86_64, aarch64 QEMU and under ASan/UBSan.
+  conformance runner gains a `gauge` section: 190/190 locally on x86_64, aarch64 QEMU and under ASan/UBSan (CI reruns them on this branch).
+- Independent-verifier fixes (battle 4): `required` ids are validated, so an id with U+0000 cannot fail open; JSON integer
+  counters stop at 2^53 - 1; signal ids are never cut inside a UTF-8 sequence in flags (600-byte buffer); an
+  aggregation threshold outside [0, 1] is an error. New `fuzz_gauge` libFuzzer target and a C-vs-Python gauge
+  differential test in `make test-python`.
 - Fix (B4-SEC-D01): re-serialised JSON strings stopped at an embedded U+0000, so consent metadata came back, and was
   signed at issue, shorter than given. Strings are now written by length.
 - `fabric.fingerprint(..., gauge=...)`: the node's gauge summary in `iaiso.gauge` (descriptive; never attestation).

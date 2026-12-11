@@ -30,8 +30,8 @@ counts as **validated** only when a signed fleet result from a real machine exis
 
 | Platform | Tested in public CI | Measured on real hardware | Guide |
 |---|---|---|---|
-| Arm (Raspberry Pi 3, 4, 5) | native Arm runner and QEMU: every spec vector (175 since battle 4, 107 before) | yes: three boards, PMU counters measured | [ARM](IAIso/core/iaiso-hw/docs/platforms/ARM.md) |
-| x86 Linux (Intel, AMD) | x86_64: every spec vector (175), sanitizers, fuzzing | not on a physical host yet | [X86](IAIso/core/iaiso-hw/docs/platforms/X86.md) |
+| Arm (Raspberry Pi 3, 4, 5) | native Arm runner and QEMU: every spec vector (107 in CI at 0.4.0; 190 locally since battle 4) | yes: three boards, PMU counters measured | [ARM](IAIso/core/iaiso-hw/docs/platforms/ARM.md) |
+| x86 Linux (Intel, AMD) | x86_64: every spec vector (190 locally since battle 4), sanitizers, fuzzing | not on a physical host yet | [X86](IAIso/core/iaiso-hw/docs/platforms/X86.md) |
 | Windows x86_64 | Visual Studio: every spec vector; kit cross-built | yes: Threadripper 3970X, manual run | [WINDOWS](IAIso/core/iaiso-hw/docs/platforms/WINDOWS.md) |
 | NVIDIA GPUs | stub library, simulated cards | yes: one GPU, energy measured | [NVIDIA](IAIso/core/iaiso-hw/docs/platforms/NVIDIA.md) |
 | AMD GPUs | stub library | no | [AMD](IAIso/core/iaiso-hw/docs/platforms/AMD.md) |
@@ -51,10 +51,10 @@ counts as **validated** only when a signed fleet result from a real machine exis
 
 | Component | Version | Tested |
 |---|---|---|
-| Specification | 1.2 (with 2.0 pressure vectors and the Pressure Gauge 1.0) | 175 conformance vectors (107 + 68 gauge) |
+| Specification | 1.2 (with 2.0 pressure vectors and the Pressure Gauge 1.0) | 190 conformance vectors (107 + 83 gauge) |
 | `iaiso` Python SDK | 0.4.1 ([PyPI](https://pypi.org/project/iaiso/)) | CI |
 | `iaiso-hw` C99 hardware layer | 0.4.0 (source) | CI on x86_64, native Arm, QEMU, Windows |
-| `iaiso-integrations` | 0.3.0 + gauge adapters (source) | CI: 517 tests, plus CrewAI |
+| `iaiso-integrations` | 0.3.0 + gauge adapters (source) | 553 tests locally (battle 4); CI reruns them on this branch, plus CrewAI |
 | Node.js, Go, Rust, Java, C#, PHP, Ruby SDKs | 0.4.x (source) | CI jobs pass |
 | Swift SDK | 0.4.1-draft | CI job does not build on Linux yet (non-blocking) |
 
@@ -63,7 +63,7 @@ counts as **validated** only when a signed fleet result from a real machine exis
 One number in `[0, 1]` from any layer of the stack, with the same arithmetic everywhere ([spec](IAIso/core/spec/gauge/README.md):
 occupancy against capacity, event rates, health states; worst bottleneck wins; missing or stale data fails closed;
 every signal says whether it was measured, simulated, replayed or emulated). Reference implementations in Python
-(`iaiso.gauge`) and C (`iaiso-hw`) pass the same 68 vectors. Adapters ([guide](IAIso/core/iaiso-integrations/docs/GAUGE.md)):
+(`iaiso.gauge`) and C (`iaiso-hw`) pass the same 83 vectors and agree on random hostile readings. Adapters ([guide](IAIso/core/iaiso-integrations/docs/GAUGE.md)):
 
 | Layer | Adapter | Tested on |
 |---|---|---|
@@ -177,8 +177,8 @@ and binds the governor's configuration and jurisdiction profiles into a CCA atte
 
 | Where it has run | Result |
 |---|---|
-| x86_64 (build machine) | 175/175 spec vectors (battle 4; 107/107 before the gauge) · ASan/UBSan, TSan and fuzzing clean · 90 Python tests incl. a differential against the `iaiso` reference |
-| aarch64 under QEMU | 175/175 (battle 4; emulated, not silicon) |
+| x86_64 (build machine) | 190/190 spec vectors (battle 4; 107/107 before the gauge) · ASan/UBSan, TSan and fuzzing (`fuzz_gauge` included) clean · 154 Python tests incl. differentials against the `iaiso` reference |
+| aarch64 under QEMU | 190/190 (battle 4; emulated, not silicon) |
 | Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76) | 107/107 natively on 2026-12-07 (before the gauge vectors); `perf` cycles, instructions and backend stalls read as `measured` |
 | GitHub native Arm runner | every spec vector on every pull request (`iaiso-hw (aarch64 native Arm runner)` job), green since PR #65 |
 
@@ -199,7 +199,7 @@ servers, containers and Kubernetes. Every reading keeps its label (`measured`, `
 | Platform | What reads it | Built and tested | Validated on real hardware |
 |---|---|---|---|
 | Linux x86 (Intel, AMD) | `perf` cycles; RAPL package energy; CPUID vendor and hypervisor | CI and every gate (13/13) | pending fleet results |
-| Windows x86_64 | QueryPerformanceCounter, `wincycles` (QueryProcessCycleTime), `emi` energy (Energy Meter Interface), BCryptGenRandom; a Hyper-V/VBS host is recognised as the physical machine (`hyperv-root`) | cross-built with `-Werror`; Visual Studio CI job 107/107 | **first manual run 2026-12-10** on a Threadripper 3970X: 107/107, `emi` measured (167.0 W package, probe snapshot), `wincycles` measured ([evidence](IAIso/core/iaiso-hw/evidence/manual/2026-12-10-threadripper-3970x/README.md)); signed fleet result pending |
+| Windows x86_64 | QueryPerformanceCounter, `wincycles` (QueryProcessCycleTime), `emi` energy (Energy Meter Interface), BCryptGenRandom; a Hyper-V/VBS host is recognised as the physical machine (`hyperv-root`) | cross-built with `-Werror`; Visual Studio CI job 107/107 at 0.4.0 (the gauge's 83 vectors not yet run there) | **first manual run 2026-12-10** on a Threadripper 3970X: 107/107, `emi` measured (167.0 W package, probe snapshot), `wincycles` measured ([evidence](IAIso/core/iaiso-hw/evidence/manual/2026-12-10-threadripper-3970x/README.md)); signed fleet result pending |
 | NVIDIA GPUs | NVML (`nvml`, loaded at run time; System32 or root-owned only); per-process energy attribution; vLLM and llama.cpp backpressure; consent-gated power cap (off by default) | stub-library tests in CI | **first real read 2026-12-10** through `nvml.dll` on the same Windows workstation (115.1 W, measured, probe snapshot); per-card fleet results pending (RTX 8000, A4500, RTX 3090 with the energy counter; GTX 1080 Ti estimated from power) |
 | AMD GPUs | AMD SMI energy counter (Linux) | stub-library tests | **not validated**; Windows Radeon (ADLX) not built |
 | Containers, VMs, Kubernetes | cgroup v2, DRM fdinfo, Windows Job Objects, dcgm-exporter per pod, pod GPU allocations, hypervisor/container detection | fixtures, plus live reads in the battle's KVM guest | pending |

@@ -7,7 +7,9 @@ numbering follows the policy in `docs/BACKWARDS_COMPATIBILITY.md`.
 ## [Unreleased] (battle 4)
 
 - `iaiso.gauge`: reference implementation of the IAIso Pressure Gauge 1.0 (`spec/gauge`): `evaluate` and `aggregate`;
-  68 conformance vectors (`python -m iaiso.conformance spec/ --section gauge`). Spec 1.1 -> 1.2 (additive).
+  83 conformance vectors (`python -m iaiso.conformance spec/ --section gauge`). Spec 1.1 -> 1.2 (additive).
+  Never raises on huge integers (every number is read as a binary64); `required` ids and aggregation input are
+  validated (independent verifier, battle 4).
 - `jsonschema` in the `dev` extra (the gauge reading schema test).
 
 ## [0.4.1]
