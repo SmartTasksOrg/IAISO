@@ -1,2 +1,0 @@
-cc -std=c99 -O2 -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -D_POSIX_C_SOURCE=200809L -Iinclude tools/bench.c build/host/libiaiso_arm.a -lm -o build/host/bench && ./build/host/bench
-{"engine_step_ns":2510.0,"governor_step_ns":5291.1,"hs256_verify_ns":5992.4,"arch":"aarch64"}
