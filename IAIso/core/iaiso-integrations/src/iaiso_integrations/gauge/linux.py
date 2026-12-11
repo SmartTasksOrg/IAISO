@@ -1,6 +1,7 @@
-"""Generic Linux sources for the Pressure Gauge (battle 4, B4-SOC-D04/D05): thermal zones (metadata), hwmon lookup,
-and network-device error and drop counters (rate signals) for any interface, including b53/bcm_sf2 DSA switch ports
-on Broadcom broadband and set-top SoCs.
+"""Generic Linux sources for the Pressure Gauge (battle 4, B4-SOC-D04/D05, B4-X-D01): thermal zones (metadata), hwmon
+lookup, network-device error and drop counters (rate signals) for any interface, including b53/bcm_sf2 DSA switch ports
+on Broadcom broadband and set-top SoCs, and Pressure Stall Information (PSI), the kernel's own vendor-neutral pressure
+measure on Arm and x86 alike.
 
 Sources (public kernel ABI): Documentation/ABI/testing/sysfs-class-thermal, sysfs-class-net-statistics,
 sysfs-class-hwmon. `root` defaults to "/sys"; any other root labels readings "simulated" (B4-SOC-D06).
@@ -14,7 +15,7 @@ from pathlib import Path
 
 from iaiso_integrations.gauge import AdapterReading, label_for
 
-__all__ = ["read_decimal", "thermal_zones", "find_hwmon", "NetdevSampler", "NETDEV_COUNTERS"]
+__all__ = ["read_decimal", "thermal_zones", "find_hwmon", "NetdevSampler", "NETDEV_COUNTERS", "psi", "parse_psi"]
 
 NETDEV_COUNTERS = ("rx_dropped", "tx_dropped", "rx_errors", "tx_errors")
 _DECIMAL = re.compile(r"-?[0-9]{1,20}")
@@ -118,6 +119,54 @@ class NetdevSampler:
                     sig["max_age"] = self.max_age
                 out.signals.append(sig)
         return out
+
+
+# (resource, line, low, high): B4-X-D01 placeholders (B4-IPG-Q01). avg10 = percent of the last 10 s stalled.
+PSI = (("cpu", "some", 0.2, 0.6), ("memory", "some", 0.2, 0.6), ("memory", "full", 0.05, 0.3),
+       ("io", "some", 0.2, 0.6), ("io", "full", 0.05, 0.3))
+_PSI_LINE = re.compile(r"(some|full) avg10=([0-9]{1,3}\.[0-9]{2}) avg60=([0-9]{1,3}\.[0-9]{2}) avg300=([0-9]{1,3}\.[0-9]{2}) total=([0-9]{1,20})")
+
+
+def parse_psi(text: str) -> dict[str, float]:
+    """{'some': avg10, 'full': avg10} from one /proc/pressure file. Strict: ValueError on any other line."""
+    out: dict[str, float] = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        m = _PSI_LINE.fullmatch(line.strip())
+        if not m or m.group(1) in out:
+            raise ValueError(f"not a PSI line: {line[:60]!r}")
+        v = float(m.group(2))
+        if v > 100.0:
+            raise ValueError("avg10 above 100")
+        out[m.group(1)] = v
+    return out
+
+
+def psi(root: str = "/proc", now: float | None = None) -> AdapterReading:
+    """PSI occupancy signals (avg10 of 100). A missing line (cpu 'full' on older kernels) is unavailable, not zero."""
+    out = AdapterReading()
+    ts = time.time() if now is None else now
+    label = label_for(root == "/proc")
+    cache: dict[str, dict[str, float] | str] = {}
+    for res, line, low, high in PSI:
+        sid = f"psi.{res}.{line}"
+        if res not in cache:
+            path = Path(root) / "pressure" / res
+            try:
+                cache[res] = parse_psi(path.read_text(encoding="ascii"))
+            except (OSError, UnicodeDecodeError, ValueError) as e:
+                cache[res] = f"{path}: {e}"
+        got = cache[res]
+        if isinstance(got, str):
+            out.unavailable[sid] = got
+        elif line not in got:
+            out.unavailable[sid] = f"no '{line}' line"
+        else:
+            out.signals.append({"id": sid, "class": "occupancy", "provenance": label, "ts": ts, "value": got[line],
+                                "capacity": 100.0, "low": low, "high": high, "unit": "% stalled (avg10)",
+                                "source": f"{root}/pressure/{res}", "layer": "os"})
+    return out
 
 
 def _demo() -> None:  # pragma: no cover - manual use: python -m iaiso_integrations.gauge.linux
