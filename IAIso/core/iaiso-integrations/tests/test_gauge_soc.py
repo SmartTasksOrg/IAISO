@@ -13,6 +13,9 @@ from iaiso_integrations.gauge import AdapterReading, label_for
 from iaiso_integrations.gauge.broadcom import soc
 from iaiso_integrations.gauge.linux import NetdevSampler, find_hwmon, read_decimal, thermal_zones
 
+# B4-WIN-D01: the mailbox tests open /dev/null (a real character device) and use symlinks: POSIX only.
+posix_only = pytest.mark.skipif(os.name != "posix", reason="needs /dev/null as a character device and POSIX symlinks")
+
 
 def _ioctl_answer(text: str, code: int = 0, seen: list | None = None):
     def fake(fd, req, buf, mutate):
@@ -72,6 +75,7 @@ def test_ioctl_number_matches_iowr_100_0_char_pointer():
     assert soc.IOCTL_MBOX_PROPERTY == (3 << 30) | (struct.calcsize("P") << 16) | (100 << 8)
 
 
+@posix_only
 def test_gencmd_message_layout_matches_vcgencmd():
     seen: list = []
     assert soc.gencmd("get_throttled", devices=("/dev/null",), ioctl=_ioctl_answer("throttled=0x4", seen=seen),
@@ -82,11 +86,13 @@ def test_gencmd_message_layout_matches_vcgencmd():
     assert cmd.startswith(b"get_throttled\x00") and end_tag == 0 and size == 4 * ((4096 >> 2) + 7)
 
 
+@posix_only
 def test_gencmd_firmware_error_is_reported():
     with pytest.raises(soc.MailboxError, match="firmware error 1"):
         soc.gencmd("get_throttled", devices=("/dev/null",), ioctl=_ioctl_answer("", code=1), require_root_owned=False)
 
 
+@posix_only
 def test_gencmd_ioctl_failure_is_reported():
     def boom(*a):
         raise OSError(13, "denied")
@@ -94,6 +100,7 @@ def test_gencmd_ioctl_failure_is_reported():
         soc.gencmd("get_throttled", devices=("/dev/null",), ioctl=boom, require_root_owned=False)
 
 
+@posix_only
 def test_gencmd_refuses_a_regular_file_or_a_symlink_to_one(tmp_path):
     planted = tmp_path / "vcio"
     planted.write_bytes(b"x" * 8)
@@ -103,6 +110,7 @@ def test_gencmd_refuses_a_regular_file_or_a_symlink_to_one(tmp_path):
         soc.gencmd("get_throttled", devices=(str(link), str(planted)), ioctl=_ioctl_answer("throttled=0x0"), require_root_owned=False)
 
 
+@posix_only
 def test_gencmd_default_mode_requires_root_owner(monkeypatch):
     """A character device not owned by root is refused in the default (measured) mode, before any ioctl."""
     real = os.fstat
@@ -127,6 +135,7 @@ def test_gencmd_rejects_long_or_nul_commands():
         soc.gencmd("a\x00b", devices=("/dev/null",))
 
 
+@posix_only
 def test_adapter_reads_through_mailbox_and_is_simulated_when_injected(tmp_path):
     r = soc.SocAdapter(devices=("/dev/null",), ioctl=_ioctl_answer("throttled=0x8"), sys_root=str(tmp_path)).read(now=50.0)
     ids = {s["id"]: s for s in r.signals}
@@ -259,6 +268,14 @@ def test_netdev_rejects_bad_scale():
 
 def test_label_for():
     assert (label_for(True), label_for(False), label_for(True, replayed=True)) == ("measured", "simulated", "replayed")
+
+
+def test_mailbox_without_fcntl_is_unavailable(monkeypatch, tmp_path):   # B4-WIN-D01
+    monkeypatch.setattr(soc, "fcntl", None)
+    with pytest.raises(soc.MailboxError, match="needs Linux"):
+        soc.gencmd("get_throttled")
+    r = soc.SocAdapter(sys_root=str(tmp_path)).read(now=1.0)
+    assert "needs Linux" in r.unavailable["soc.mailbox"]
 
 
 def test_default_adapter_never_raises_and_labels_measured():

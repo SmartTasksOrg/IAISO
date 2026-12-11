@@ -67,6 +67,8 @@ def run_trusted(path: str, argv: list[str], timeout: float = 5.0, check_owner: b
     accepted, since only root can replace root's entries there); the resolved path is what runs. stdout is bounded
     by max_output: a tool that writes more is killed and refused. A check-to-exec race remains possible only for
     root, who owns every checked path."""
+    if os.name != "posix":   # B4-WIN-D01: ownership and mode checks mean nothing without POSIX permissions
+        raise TrustedToolError(f"{path}: trusted tools run only on POSIX systems (Linux), where ownership can be checked")
     if not os.path.isabs(path):
         raise TrustedToolError(f"{path}: not an absolute path")
     real = os.path.realpath(path)

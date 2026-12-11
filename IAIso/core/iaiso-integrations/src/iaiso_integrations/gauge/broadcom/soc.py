@@ -21,7 +21,10 @@ Fallback (B4-SOC-D03): without the mailbox, mainline's `rpi_volt` hwmon device g
 from __future__ import annotations
 
 import errno
-import fcntl
+try:
+    import fcntl          # POSIX only. The mailbox exists only on Linux, but the module (its parsers, replay and the
+except ImportError:       # adapter's "unavailable" path) must import everywhere: battle 4 Windows run, B4-WIN-D01
+    fcntl = None  # type: ignore[assignment]
 import os
 import re
 import stat
@@ -81,16 +84,21 @@ def throttled_signals(bits: int, ts: float, provenance: str, source: str) -> lis
     return out
 
 
-def gencmd(command: str, devices=DEVICES, ioctl: Callable = fcntl.ioctl, require_root_owned: bool = True) -> str:
-    """Send one GENCMD command to the VideoCore firmware and return its text answer (vcgencmd's message layout)."""
+def gencmd(command: str, devices=DEVICES, ioctl: Callable | None = None, require_root_owned: bool = True) -> str:
+    """Send one GENCMD command to the VideoCore firmware and return its text answer (vcgencmd's message layout).
+    ioctl defaults to fcntl.ioctl; where there is none (Windows) the mailbox is reported unavailable (MailboxError)."""
     cmd = command.encode("ascii")
     if len(cmd) + 1 >= MAX_STRING or b"\x00" in cmd:
         raise ValueError("command too long or contains NUL")
+    if ioctl is None:
+        if fcntl is None:
+            raise MailboxError(errno.ENOSYS, "the VideoCore mailbox needs Linux (no fcntl on this platform)")
+        ioctl = fcntl.ioctl
     last = "no device"
     fd = -1
     for dev in devices:
         try:
-            fd = os.open(dev, os.O_RDONLY | os.O_CLOEXEC)
+            fd = os.open(dev, os.O_RDONLY | getattr(os, "O_CLOEXEC", 0))
         except OSError as e:
             last = f"{dev}: {os.strerror(e.errno)}"
             continue
@@ -137,7 +145,7 @@ class SocAdapter:
         ts = time.time() if now is None else now
         label = label_for(self.default)
         try:
-            answer = gencmd("get_throttled", self.devices, self.ioctl or fcntl.ioctl, require_root_owned=self.default)
+            answer = gencmd("get_throttled", self.devices, self.ioctl, require_root_owned=self.default)
             bits = parse_throttled(answer)
             out.signals.extend(throttled_signals(bits, ts, label, "mailbox:get_throttled"))
         except (MailboxError, ValueError) as e:

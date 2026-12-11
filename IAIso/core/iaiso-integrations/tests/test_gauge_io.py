@@ -12,6 +12,12 @@ import pytest
 
 from iaiso_integrations.gauge.broadcom import io
 
+# B4-WIN-D01: os.geteuid does not exist on Windows; these tests must still import there. The fake sysfs trees use
+# symlinks and trusted tools need POSIX ownership, so those tests run only on POSIX.
+POSIX = os.name == "posix"
+ROOT = POSIX and getattr(os, "geteuid", lambda: -1)() == 0
+posix_only = pytest.mark.skipif(not POSIX, reason="needs POSIX symlinks, modes and ownership (Linux sysfs semantics)")
+
 STORCLI = json.loads((Path(__file__).parent / "fixtures" / "gauge" / "storcli_show_all.json").read_text())
 ABI_SAMPLE = """Receiver Error 2
 Bad TLP 0
@@ -60,6 +66,7 @@ def test_parse_aer_is_strict(text):
         io.parse_aer(text, "TOTAL_ERR_COR")
 
 
+@posix_only
 def test_aer_rates_for_device_and_upstream_port(tmp_path):
     root = _pci(tmp_path)
     s = io.PcieAerSampler(root=root)
@@ -75,12 +82,14 @@ def test_aer_rates_for_device_and_upstream_port(tmp_path):
     assert res["dominant"] == "pcie.0000:01:00.0.aer_fatal" and res["provenance"] == "simulated"
 
 
+@posix_only
 def test_vendor_filter(tmp_path):
     root = _pci(tmp_path, bdf="0000:02:00.0", vendor="0x8086", upstream="0000:00:1d.0")
     assert io.PcieAerSampler(root=root).sample(now=1.0).unavailable == {"pcie": "no selected PCI devices"}
     assert "pcie.0000:02:00.0.aer_fatal" in io.PcieAerSampler(root=root, vendors=None).sample(now=1.0).unavailable
 
 
+@posix_only
 def test_aer_bad_file_is_unavailable(tmp_path):
     root = _pci(tmp_path)
     (tmp_path / "devices" / "pci0000:00" / "0000:00:1c.0" / "0000:01:00.0" / "aer_dev_fatal").write_text("garbage\n")
@@ -88,6 +97,7 @@ def test_aer_bad_file_is_unavailable(tmp_path):
     assert r.unavailable["pcie.0000:01:00.0.aer_fatal"].startswith("aer_dev_fatal")
 
 
+@posix_only
 def test_pci_temperatures_are_metadata(tmp_path):
     root = _pci(tmp_path, temp=58250)
     r = io.pci_temperatures(root=root, now=1.0)
@@ -134,12 +144,12 @@ def _tool(tmp_path, body: str, mode=0o755, uid=0) -> str:
     p = tmp_path / "tool"
     p.write_text("#!/bin/sh\n" + body + "\n")
     os.chmod(p, mode)
-    if os.geteuid() == 0:
+    if ROOT:
         os.chown(p, uid, 0)
     return str(p)
 
 
-@pytest.mark.skipif(os.geteuid() != 0, reason="ownership changes need root")
+@pytest.mark.skipif(not ROOT, reason="ownership changes need root on POSIX")
 def test_run_trusted_rules(tmp_path):
     ok = _tool(tmp_path, "echo hello")
     assert io.run_trusted(ok, []).strip() == "hello"
@@ -154,7 +164,7 @@ def test_run_trusted_rules(tmp_path):
         io.run_trusted(ok, [])
 
 
-@pytest.mark.skipif(os.geteuid() != 0, reason="ownership changes need root")
+@pytest.mark.skipif(not ROOT, reason="ownership changes need root on POSIX")
 def test_run_trusted_timeout_exit_and_no_shell(tmp_path):
     slow = _tool(tmp_path, "sleep 5")
     with pytest.raises(io.TrustedToolError):
@@ -166,7 +176,7 @@ def test_run_trusted_timeout_exit_and_no_shell(tmp_path):
     assert io.run_trusted(echo, ["$(id)"]) == "$(id)"                      # argument passed as data, never a shell
 
 
-@pytest.mark.skipif(os.geteuid() != 0, reason="ownership changes need root")
+@pytest.mark.skipif(not ROOT, reason="ownership changes need root on POSIX")
 def test_run_trusted_checks_the_real_file_and_its_directories(tmp_path):   # B4-VER-n3
     good = _tool(tmp_path, "echo real")
     link = tmp_path / "link"
@@ -193,7 +203,7 @@ def test_run_trusted_checks_the_real_file_and_its_directories(tmp_path):   # B4-
         io.run_trusted(str(tmp_path / "link2"), [])
 
 
-@pytest.mark.skipif(os.geteuid() != 0, reason="ownership changes need root")
+@pytest.mark.skipif(not ROOT, reason="ownership changes need root on POSIX")
 def test_run_trusted_bounds_output(tmp_path):                              # B4-VER-n3
     big = _tool(tmp_path, "head -c 300000 /dev/zero")
     assert len(io.run_trusted(big, [], max_output=400000)) == 300000
@@ -204,7 +214,7 @@ def test_run_trusted_bounds_output(tmp_path):                              # B4-
         io.run_trusted(endless, [], max_output=65536, timeout=10.0)
 
 
-@pytest.mark.skipif(os.geteuid() != 0, reason="ownership changes need root")
+@pytest.mark.skipif(not ROOT, reason="ownership changes need root on POSIX")
 def test_run_trusted_deadline_covers_a_child_holding_stdout(tmp_path):    # battle 4 recheck F5
     import time
     tool = _tool(tmp_path, "(sleep 20; echo late) &\necho early")
@@ -256,6 +266,10 @@ def test_lpfc_unreadable_link_state_is_listed(tmp_path):                   # B4-
 
 
 def test_run_trusted_refuses_directories_and_missing(tmp_path):
+    if not POSIX:                                       # B4-WIN-D01: refused outright off POSIX
+        with pytest.raises(io.TrustedToolError, match="POSIX"):
+            io.run_trusted("C:\\Windows\\System32\\cmd.exe", [])
+        return
     with pytest.raises(io.TrustedToolError):
         io.run_trusted(str(tmp_path), [])
     with pytest.raises(io.TrustedToolError):
