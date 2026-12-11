@@ -100,12 +100,13 @@ def _series(name, val, instance="", unit="millisecond"):
 
 def test_vsphere_counters():
     em = _em([_series("cpu.ready.summation", 6000), _series("cpu.ready.summation", 2500, "0"), _series("cpu.ready.summation", 3500, "1"),
-              _series("cpu.usage.average", 9500, unit="percent"), _series("mem.vmmemctl.average", 1024, unit="kiloBytes"),
+              _series("cpu.usage.average", 7000, unit="percent"), _series("mem.vmmemctl.average", 1024, unit="kiloBytes"),
               _series("disk.maxTotalLatency.latest", 35), _series("net.droppedRx.summation", 400, unit="number")])
     res = vsphere_signals([em], ts=100.0, vcpus={"VirtualMachine.vm-42": 2}).evaluate(now=100.0)
     c = res["contributions"]
     assert c["vsphere.VirtualMachine.vm-42.cpu_ready"] == pytest.approx((0.15 - 0.05) / 0.15)    # 6000 ms of 2 x 20 s
-    assert c["vsphere.VirtualMachine.vm-42.cpu_usage"] == 1.0                                    # 95.00 %
+    # B4-VER-m5: 70.00 % sits inside the band, so this checks the 10000 capacity (9500 saturated and proved little)
+    assert c["vsphere.VirtualMachine.vm-42.cpu_usage"] == pytest.approx(0.5)                     # (0.70 - 0.5) / 0.4
     assert c["vsphere.VirtualMachine.vm-42.balloon"] == 0.7
     assert c["vsphere.VirtualMachine.vm-42.disk_latency"] == pytest.approx(0.5)                  # 35 ms
     assert c["vsphere.VirtualMachine.vm-42.net_dropped_rx"] == pytest.approx(1 - E ** -2)        # 20/s at scale 10

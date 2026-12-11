@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from iaiso_integrations.gauge import AdapterReading, label_for
+from iaiso_integrations.gauge import AdapterReading, label_for, strict_input
 from iaiso_integrations.gauge.linux import find_hwmon, read_decimal, thermal_zones
 
 __all__ = ["BITS", "parse_throttled", "throttled_signals", "gencmd", "SocAdapter", "MailboxError"]
@@ -57,6 +57,7 @@ def _iowr(magic: int, nr: int, size: int) -> int:
 IOCTL_MBOX_PROPERTY = _iowr(VCIO_MAGIC, 0, struct.calcsize("P"))   # _IOWR(100, 0, char *)
 
 
+@strict_input
 def parse_throttled(text: str) -> int:
     """'throttled=0x50005' -> 0x50005. Strict: anything else raises ValueError."""
     m = _THROTTLED.fullmatch(text)

@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import platform
+import re
 import socket
 import sys
 import time
@@ -56,16 +57,21 @@ def main(argv: list[str] | None = None) -> int:
     net = NetdevSampler(root=a.sys_root)
     aer = bio.PcieAerSampler(root=a.sys_root)
     devlink = bio.DevlinkHealthSampler()
-    first = {"net": net.sample(), "aer": aer.sample(), "devlink": devlink.sample()}
+
+    def guarded(name, fn):
+        try:
+            return fn()
+        except Exception as e:  # noqa: BLE001 - a broken adapter is reported, never fatal
+            return AdapterReading(unavailable={name: f"{type(e).__name__}: {str(e)[:200]}"})
+
+    # B4-VER-M6: the priming samples are guarded too (an exception here used to end the run with a traceback)
+    first = {"net": guarded("net", net.sample), "aer": guarded("pcie_aer", aer.sample), "devlink": guarded("devlink", devlink.sample)}
     time.sleep(a.interval)
 
     sections: dict[str, AdapterReading] = {}
 
     def run(name, fn):
-        try:
-            sections[name] = fn()
-        except Exception as e:  # noqa: BLE001 - a broken adapter is reported, never fatal
-            sections[name] = AdapterReading(unavailable={name: f"{type(e).__name__}: {e}"})
+        sections[name] = guarded(name, fn)
 
     now = time.time()
     run("soc", lambda: soc.SocAdapter(sys_root=a.sys_root).read(now=now) if default or not is_pi
@@ -94,11 +100,12 @@ def main(argv: list[str] | None = None) -> int:
         run("gpu", gpu)
 
     required = ["soc.undervoltage"] if is_pi else []
-    node = NodeGauge(facts["hostname"][:64].replace(" ", "_") or "node",
+    node = NodeGauge(re.sub(r"[^A-Za-z0-9_.:-]", "_", facts.get("hostname") or "")[:64] or "node",
                      [lambda now, r=r: r for r in sections.values()], GaugeProfile.from_json({"required": required}))
     report = node.read(now=now)
     doc = {"tool": "iaiso gauge_live_check 1", "host": facts, "interval_s": a.interval, "default_sources": default,
            "required": required, "node_gauge": report["result"], "unavailable": report["unavailable"],
+           "adapter_failures": report["adapter_failures"],
            "adapters": {k: {"signals": v.signals, "unavailable": v.unavailable} for k, v in sections.items()},
            "first_sample_unavailable": {k: v.unavailable for k, v in first.items()}}
     Path(a.out).write_text(json.dumps(doc, indent=1, default=str) + "\n", encoding="utf-8")

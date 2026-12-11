@@ -18,11 +18,10 @@ Thresholds and weights are placeholders until calibrated (B4-IPG-Q01).
 """
 from __future__ import annotations
 
-import math
 import re
 from typing import Any
 
-from iaiso_integrations.gauge import AdapterReading
+from iaiso_integrations.gauge import AdapterReading, finite, strict_input
 
 __all__ = ["AcceleratorSampler", "report_from_gpu_sample", "PROVENANCE"]
 
@@ -33,7 +32,7 @@ _DEC = re.compile(r"[0-9]{1,20}")
 
 
 def _num(x: Any) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    return finite(x)                       # B4-VER-M6: math.isfinite(10**400) raised OverflowError
 
 
 def _counter(x: Any) -> int | None:
@@ -49,6 +48,7 @@ def _lower(claimed: str, ceiling: str) -> str:
     return PROVENANCE[max(PROVENANCE.index(claimed), PROVENANCE.index(ceiling))]
 
 
+@strict_input
 def report_from_gpu_sample(sample: Any, label: str, prefix: str, wall_ts: float) -> dict:
     """An accelerator report from iaiso_integrations.gpu's GpuSample (B4-XPU-D03). wall_ts: wall-clock seconds (the
     sample's own `t` is monotonic)."""
@@ -76,6 +76,9 @@ class AcceleratorSampler:
 
     def sample(self, report: dict) -> AdapterReading:
         out = AdapterReading()
+        if not isinstance(report, dict):                                     # B4-VER-M6
+            out.unavailable["accelerator"] = "report must be an object"
+            return out
         dev, ts, prov = report.get("device"), report.get("ts"), report.get("provenance")
         if not (isinstance(dev, str) and _DEV.fullmatch(dev) and _num(ts) and prov in PROVENANCE):
             out.unavailable["accelerator"] = "report needs device (safe name), ts (number) and a known provenance"
@@ -87,7 +90,7 @@ class AcceleratorSampler:
             out.signals.append({"id": f"{base}.{suffix}", "provenance": p, "ts": ts, "layer": "accelerator", **kw})
 
         used, total = report.get("memory_used"), report.get("memory_total")
-        if _num(used) and _num(total) and total > 0 and used >= 0:
+        if _num(used) and _num(total) and float(total) > 0 and float(used) >= 0:
             sig("memory", **{"class": "occupancy", "value": used, "capacity": total, "low": self.mem_low, "high": self.mem_high, "unit": "bytes"})
         else:
             out.unavailable[f"{base}.memory"] = "memory_used/memory_total missing or invalid"
@@ -116,9 +119,12 @@ class AcceleratorSampler:
         if not isinstance(links, dict):
             links = {}
             out.unavailable[f"{base}.links"] = "links must be an object"
-        for name, l in sorted(links.items()):
+        bad_names = [n for n in links if not (isinstance(n, str) and _DEV.fullmatch(n))]
+        if bad_names:                                                        # B4-VER-M6 / m1: reported, not dropped
+            out.unavailable[f"{base}.links"] = f"{len(bad_names)} link name(s) not safe names"
+        for name, l in sorted((n, v) for n, v in links.items() if n not in bad_names):
             sid = f"{base}.link.{name}.congestion"
-            c = _counter(l.get("congestion")) if isinstance(l, dict) and isinstance(name, str) and _DEV.fullmatch(name) else None
+            c = _counter(l.get("congestion")) if isinstance(l, dict) else None
             if c is None:
                 out.unavailable[sid] = "congestion counter missing or invalid"
                 self._prev.pop(sid, None)

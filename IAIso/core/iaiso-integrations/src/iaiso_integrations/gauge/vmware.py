@@ -16,11 +16,10 @@ Captured JSON is "replayed" (default). No live vCenter reader here (B4-VM-D01: d
 """
 from __future__ import annotations
 
-import math
 import re
 from typing import Any
 
-from iaiso_integrations.gauge import AdapterReading
+from iaiso_integrations.gauge import AdapterReading, finite, strict_input
 
 __all__ = ["vsphere_signals", "COUNTERS"]
 
@@ -42,14 +41,18 @@ def _interval(info: Any) -> float | None:
         last = info[-1]
         if isinstance(last, dict):
             iv = last.get("interval", last.get("Interval"))
-            if isinstance(iv, (int, float)) and not isinstance(iv, bool) and math.isfinite(iv) and iv > 0:
+            if finite(iv) and iv > 0:                                         # B4-VER-M6: no OverflowError
                 return float(iv)
     return None
 
 
+@strict_input
 def vsphere_signals(samples: Any, ts: float, vcpus: dict[str, int] | None = None, provenance: str = "replayed") -> AdapterReading:
-    """Signals from EntityMetric JSON (already parsed). vcpus: entity id -> vCPU count, for the cpu.ready aggregate."""
+    """Signals from EntityMetric JSON (already parsed). vcpus: entity id -> vCPU count, for the cpu.ready aggregate.
+    Malformed parts are listed in `unavailable`; only a wrong-typed `vcpus` raises (ValueError, B4-VER-M6)."""
     out = AdapterReading()
+    if vcpus is not None and not isinstance(vcpus, dict):
+        raise ValueError("vcpus must map entity ids to vCPU counts")
     if isinstance(samples, dict):
         samples = samples.get("sample", samples.get("Sample"))
     if not isinstance(samples, list):
@@ -68,11 +71,13 @@ def vsphere_signals(samples: Any, ts: float, vcpus: dict[str, int] | None = None
             if not isinstance(s, dict) or s.get("name") not in COUNTERS:
                 continue
             vals = s.get("value")
-            if not (isinstance(vals, list) and vals and isinstance(vals[-1], int) and not isinstance(vals[-1], bool) and vals[-1] >= 0):
+            if not (isinstance(vals, list) and vals and isinstance(vals[-1], int) and not isinstance(vals[-1], bool)
+                    and 0 <= vals[-1] < 2 ** 53):                            # B4-VER-M6: a binary64-exact counter
                 out.unavailable[f"{base}.{s.get('name')}"] = "no latest non-negative integer value"
                 continue
             v, name, inst = vals[-1], s["name"], s.get("instance") or ""
             if not isinstance(inst, str) or (inst and not _SAFE.fullmatch(inst)):
+                out.unavailable[f"{base}.{name}.instance"] = "instance is not a safe name"      # B4-VER-m1
                 continue
             sig: dict = {"provenance": provenance, "ts": ts, "layer": "virtualisation", "source": f"{name}[{inst}]"}
             if name == "cpu.ready.summation":
@@ -100,7 +105,7 @@ def vsphere_signals(samples: Any, ts: float, vcpus: dict[str, int] | None = None
                 continue
             agg = [v for i, v in ready_instances if i == ""]
             n = (vcpus or {}).get(eid)
-            if agg and isinstance(n, int) and n > 0:
+            if agg and isinstance(n, int) and not isinstance(n, bool) and 0 < n <= 4096:
                 value, cap, src = agg[0], interval * 1000.0 * n, f"aggregate over {n} vCPUs"
             else:
                 per = [(v, i) for i, v in ready_instances if i != ""]

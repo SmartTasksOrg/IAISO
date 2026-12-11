@@ -13,11 +13,12 @@ import os
 import re
 import stat
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Callable
 
-from iaiso_integrations.gauge import AdapterReading, label_for
+from iaiso_integrations.gauge import MALFORMED, AdapterReading, label_for, strict_input
 from iaiso_integrations.gauge.linux import read_decimal
 
 __all__ = ["parse_aer", "PcieAerSampler", "run_trusted", "parse_devlink_health", "DevlinkHealthSampler", "pci_temperatures",
@@ -33,6 +34,7 @@ _AER_LINE = re.compile(r"(.{1,64}?) ([0-9]{1,20})")
 _SAFE = re.compile(r"[A-Za-z0-9_.:/@-]{1,96}")
 TOOL_DIRS = ("/usr/sbin", "/sbin", "/usr/bin", "/bin")
 STORCLI_DEFAULT = "/opt/MegaRAID/storcli/storcli64"
+MAX_TOOL_OUTPUT = 8 * 1024 * 1024          # B4-VER-n3: a tool's stdout is bounded; more is refused, not truncated
 
 
 class TrustedToolError(OSError):
@@ -45,24 +47,82 @@ def _safe(name: object) -> bool:
 
 # ------------------------------------------------------------------ trusted tools
 
-def run_trusted(path: str, argv: list[str], timeout: float = 5.0, check_owner: bool = True) -> str:
-    """Run an absolute-path tool that root owns and nobody else can write, with fixed argv and no shell."""
+def _closed(st: os.stat_result) -> bool:
+    return st.st_uid == 0 and not st.st_mode & 0o022
+
+
+def _closed_dir(st: os.stat_result) -> bool:
+    """Root-owned and not writable by others, or root-owned with the sticky bit (as /tmp): there only root can rename
+    or remove root's entries, which is the property the check needs."""
+    return st.st_uid == 0 and (not st.st_mode & 0o022 or bool(st.st_mode & stat.S_ISVTX))
+
+
+def run_trusted(path: str, argv: list[str], timeout: float = 5.0, check_owner: bool = True,
+                max_output: int = MAX_TOOL_OUTPUT) -> str:
+    """Run an absolute-path tool that root owns and nobody else can write, with fixed argv and no shell.
+
+    B4-VER-n3: symlinks are resolved first and the real file is checked, together with every directory above it (a
+    root-owned binary in a user-writable directory can be swapped; a root-owned sticky directory such as /tmp is
+    accepted, since only root can replace root's entries there); the resolved path is what runs. stdout is bounded
+    by max_output: a tool that writes more is killed and refused. A check-to-exec race remains possible only for
+    root, who owns every checked path."""
     if not os.path.isabs(path):
         raise TrustedToolError(f"{path}: not an absolute path")
+    real = os.path.realpath(path)
     try:
-        st = os.stat(path)
+        st = os.stat(real)
+        parents = []
+        d = os.path.dirname(real)
+        while True:
+            parents.append((d, os.stat(d)))
+            if d == os.path.dirname(d):
+                break
+            d = os.path.dirname(d)
     except OSError as e:
-        raise TrustedToolError(f"{path}: {os.strerror(e.errno)}") from e
-    if not stat.S_ISREG(st.st_mode) or (check_owner and (st.st_uid != 0 or st.st_mode & 0o022)):
+        raise TrustedToolError(f"{path}: {os.strerror(e.errno) if e.errno else e}") from e
+    if not stat.S_ISREG(st.st_mode) or (check_owner and not _closed(st)):
         raise TrustedToolError(f"{path}: not a root-owned regular file closed to group and world writes")
+    if check_owner:
+        for d, dst in parents:
+            if not _closed_dir(dst):
+                raise TrustedToolError(f"{path}: directory {d} is not root-owned and closed to group and world writes")
     try:
-        p = subprocess.run([path, *argv], capture_output=True, timeout=timeout, shell=False,
-                           env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}, check=False)
-    except (OSError, subprocess.TimeoutExpired) as e:
+        p = subprocess.Popen([real, *argv], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             shell=False, env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"})
+    except OSError as e:
         raise TrustedToolError(f"{path}: {e}") from e
-    if p.returncode != 0:
-        raise TrustedToolError(f"{path}: exit {p.returncode}")
-    return p.stdout.decode("utf-8", errors="replace")
+    chunks: list[bytes] = []
+    size = [0]
+
+    def drain() -> None:
+        assert p.stdout is not None
+        while True:
+            b = p.stdout.read(65536)
+            if not b:
+                return
+            size[0] += len(b)
+            if size[0] > max_output:
+                p.kill()
+                return
+            chunks.append(b)
+
+    t = threading.Thread(target=drain, daemon=True)
+    t.start()
+    try:
+        rc = p.wait(timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        p.kill()
+        p.wait()
+        raise TrustedToolError(f"{path}: timed out after {timeout} s") from e
+    finally:
+        t.join(timeout=1.0)
+        if p.stdout is not None:
+            p.stdout.close()
+    if size[0] > max_output:
+        raise TrustedToolError(f"{path}: output larger than {max_output} bytes")
+    if rc != 0:
+        raise TrustedToolError(f"{path}: exit {rc}")
+    return b"".join(chunks).decode("utf-8", errors="replace")
 
 
 def _find_tool(name: str) -> str | None:
@@ -75,6 +135,7 @@ def _find_tool(name: str) -> str | None:
 
 # ------------------------------------------------------------------ PCIe AER (B4-IO-D01)
 
+@strict_input
 def parse_aer(text: str, total: str) -> int:
     """The TOTAL_* count from an aer_dev_* file ('name count' lines). Strict: ValueError on anything else."""
     found = None
@@ -166,8 +227,15 @@ def pci_temperatures(root: str = "/sys", vendors: tuple[str, ...] | None = BROAD
 
 # ------------------------------------------------------------------ devlink health (B4-IO-D02)
 
-def parse_devlink_health(text: str) -> list[tuple[str, str, str, int, int]]:
-    """(handle, reporter, state, error, recover) from `devlink -j health show`. ValueError if the shape is wrong."""
+def _count(x: object) -> int | None:
+    return x if isinstance(x, int) and not isinstance(x, bool) and 0 <= x < 2 ** 64 else None
+
+
+@strict_input
+def parse_devlink_health(text: str) -> list[tuple[str, str, str, int | None, int | None]]:
+    """(handle, reporter, state, error, recover) from `devlink -j health show`. ValueError if the shape is wrong.
+    B4-VER-n4: error / recover counts that are not unsigned 64-bit integers (devlink can print other values, such as
+    "unlimited" style words, in some fields) come back as None, so only the rate is unavailable; the state is kept."""
     doc = json.loads(text)
     health = doc.get("health") if isinstance(doc, dict) else None
     if not isinstance(health, dict):
@@ -177,10 +245,12 @@ def parse_devlink_health(text: str) -> list[tuple[str, str, str, int, int]]:
         if not _safe(handle) or not isinstance(reps, list):
             raise ValueError(f"bad handle {str(handle)[:40]!r}")
         for r in reps:
-            name, state, err, rec = r.get("reporter"), r.get("state"), r.get("error"), r.get("recover")
-            if not _safe(name) or not isinstance(state, str) or not all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in (err, rec)):
+            if not isinstance(r, dict):                                      # B4-VER-M6
+                raise ValueError(f"reporter entry under {handle} is not an object")
+            name, state = r.get("reporter"), r.get("state")
+            if not _safe(name) or not isinstance(state, str) or len(state) > 64:
                 raise ValueError(f"bad reporter entry under {handle}")
-            out.append((handle, name, state, err, rec))
+            out.append((handle, name, state, _count(r.get("error")), _count(r.get("recover"))))
     return out
 
 
@@ -215,6 +285,10 @@ class DevlinkHealthSampler:
             base = f"devlink.{handle}.{rep}"
             out.signals.append({"id": f"{base}.state", "class": "state", "provenance": self.provenance, "ts": ts, "value": state,
                                 "states": {"healthy": 0.0, "error": 1.0}, "layer": "nic", "source": "devlink health"})
+            if err is None:                                                  # B4-VER-n4
+                out.unavailable[f"{base}.errors"] = "error count is not an unsigned 64-bit integer"
+                self._prev.pop(base, None)
+                continue
             prev = self._prev.get(base)
             self._prev[base] = (err, ts)
             if prev is None:
@@ -236,46 +310,69 @@ def _status(value: object) -> str:
 
 
 def storcli_signals(doc: dict, ts: float, provenance: str) -> AdapterReading:
-    """Signals from `storcli /call show all J`: controller status, virtual drives, CacheVault; BBU as metadata."""
+    """Signals from `storcli /call show all J`: controller status, virtual drives, CacheVault; BBU as metadata.
+    Never raises (B4-VER-M6): a controller whose section is malformed is listed in `unavailable`, and so is every
+    virtual drive or CacheVault entry that cannot be read (B4-VER-m1)."""
     out = AdapterReading()
     ctrls = doc.get("Controllers") if isinstance(doc, dict) else None
     if not isinstance(ctrls, list) or not ctrls:
         out.unavailable["megaraid"] = "no Controllers in storcli output"
         return out
-    states = {**STATUS_STATES, "not_optimal": 1.0}
     for i, c in enumerate(ctrls):
-        rd = c.get("Response Data") if isinstance(c, dict) else None
-        cs = c.get("Command Status", {}) if isinstance(c, dict) else {}
-        if not isinstance(rd, dict) or (isinstance(cs, dict) and cs.get("Status") not in (None, "Success")):
-            out.unavailable[f"megaraid.c{i}"] = "controller query did not succeed"
+        part = AdapterReading()
+        try:
+            _storcli_controller(part, i, c, ts, provenance)
+        except MALFORMED as e:
+            out.unavailable[f"megaraid.c{i}"] = f"malformed controller section: {type(e).__name__}"
             continue
-        basics = rd.get("Basics") if isinstance(rd.get("Basics"), dict) else {}
-        idx = basics.get("Controller", i)
-        cid = f"megaraid.c{idx}" if isinstance(idx, int) else f"megaraid.c{i}"
-        st = rd.get("Status") if isinstance(rd.get("Status"), dict) else {}
-        raw = st.get("Controller Status")
-        if raw is None:
-            out.unavailable[f"{cid}.status"] = "no Controller Status"
-        else:
-            out.signals.append({"id": f"{cid}.status", "class": "state", "provenance": provenance, "ts": ts,
-                                "value": _status(raw), "states": states, "layer": "storage", "source": f"Controller Status={raw}"})
-        if "BBU Status" in st:
-            out.signals.append({"id": f"{cid}.bbu_status", "class": "metadata", "provenance": provenance, "ts": ts,
-                                "value": st["BBU Status"], "layer": "storage"})
-        for vd in rd.get("VD LIST") or []:
-            name = vd.get("DG/VD") if isinstance(vd, dict) else None
-            if not isinstance(name, str) or not re.fullmatch(r"[0-9]{1,4}/[0-9]{1,4}", name):
-                continue
-            raw = vd.get("State")
-            out.signals.append({"id": f"{cid}.vd{name.replace('/', '_')}", "class": "state", "provenance": provenance, "ts": ts,
-                                "value": "ok" if raw == "Optl" else "not_optimal", "states": {"ok": 0.0, "not_optimal": 1.0},
-                                "layer": "storage", "source": f"VD State={raw}"})
-        for j, cv in enumerate(rd.get("Cachevault_Info") or []):
-            if isinstance(cv, dict) and "State" in cv:
-                out.signals.append({"id": f"{cid}.cachevault{j}", "class": "state", "provenance": provenance, "ts": ts,
-                                    "value": _status(cv["State"]), "states": states, "layer": "storage",
-                                    "source": f"CacheVault State={cv['State']}"})
+        out.extend(part)
     return out
+
+
+def _storcli_controller(out: AdapterReading, i: int, c: object, ts: float, provenance: str) -> None:
+    states = {**STATUS_STATES, "not_optimal": 1.0}
+    rd = c.get("Response Data") if isinstance(c, dict) else None
+    cs = c.get("Command Status", {}) if isinstance(c, dict) else {}
+    if not isinstance(rd, dict) or (isinstance(cs, dict) and cs.get("Status") not in (None, "Success")):
+        out.unavailable[f"megaraid.c{i}"] = "controller query did not succeed"
+        return
+    basics = rd.get("Basics") if isinstance(rd.get("Basics"), dict) else {}
+    idx = basics.get("Controller", i)
+    cid = f"megaraid.c{idx}" if isinstance(idx, int) and not isinstance(idx, bool) and 0 <= idx < 10000 else f"megaraid.c{i}"
+    st = rd.get("Status") if isinstance(rd.get("Status"), dict) else {}
+    raw = st.get("Controller Status")
+    if raw is None:
+        out.unavailable[f"{cid}.status"] = "no Controller Status"
+    else:
+        out.signals.append({"id": f"{cid}.status", "class": "state", "provenance": provenance, "ts": ts,
+                            "value": _status(raw), "states": states, "layer": "storage", "source": f"Controller Status={str(raw)[:40]}"})
+    if "BBU Status" in st:
+        out.signals.append({"id": f"{cid}.bbu_status", "class": "metadata", "provenance": provenance, "ts": ts,
+                            "value": str(st["BBU Status"])[:64], "layer": "storage"})
+    vds = rd.get("VD LIST") or []
+    if not isinstance(vds, list):
+        out.unavailable[f"{cid}.vd"] = "VD LIST is not a list"
+        vds = []
+    for k, vd in enumerate(vds):
+        name = vd.get("DG/VD") if isinstance(vd, dict) else None
+        if not isinstance(name, str) or not re.fullmatch(r"[0-9]{1,4}/[0-9]{1,4}", name):
+            out.unavailable[f"{cid}.vd_entry{k}"] = "virtual drive entry without a DG/VD name"     # B4-VER-m1
+            continue
+        raw = vd.get("State")
+        out.signals.append({"id": f"{cid}.vd{name.replace('/', '_')}", "class": "state", "provenance": provenance, "ts": ts,
+                            "value": "ok" if raw == "Optl" else "not_optimal", "states": {"ok": 0.0, "not_optimal": 1.0},
+                            "layer": "storage", "source": f"VD State={str(raw)[:40]}"})
+    cvs = rd.get("Cachevault_Info") or []
+    if not isinstance(cvs, list):
+        out.unavailable[f"{cid}.cachevault"] = "Cachevault_Info is not a list"
+        cvs = []
+    for j, cv in enumerate(cvs):
+        if isinstance(cv, dict) and "State" in cv:
+            out.signals.append({"id": f"{cid}.cachevault{j}", "class": "state", "provenance": provenance, "ts": ts,
+                                "value": _status(cv["State"]), "states": states, "layer": "storage",
+                                "source": f"CacheVault State={str(cv['State'])[:40]}"})
+        else:
+            out.unavailable[f"{cid}.cachevault{j}"] = "CacheVault entry without a State"            # B4-VER-m1
 
 
 def read_storcli(path: str = STORCLI_DEFAULT, now: float | None = None, runner: Callable[[str, list[str]], str] = run_trusted) -> AdapterReading:
@@ -284,7 +381,7 @@ def read_storcli(path: str = STORCLI_DEFAULT, now: float | None = None, runner: 
     try:
         text = runner(path, ["/call", "show", "all", "J"])
         doc = json.loads(text)
-    except (TrustedToolError, ValueError) as e:
+    except (TrustedToolError, ValueError, RecursionError) as e:              # B4-VER-M6: deeply nested JSON
         return AdapterReading(unavailable={"megaraid": str(e)})
     return storcli_signals(doc, ts, "measured" if runner is run_trusted and path == STORCLI_DEFAULT else "simulated")
 
@@ -315,10 +412,14 @@ def lpfc_links(root: str = "/sys", now: float | None = None) -> AdapterReading:
         try:
             if (h / "proc_name").read_text(encoding="ascii").strip() != "lpfc":
                 continue
-            text = (h / "link_state").read_text(encoding="ascii", errors="strict")
         except (OSError, UnicodeDecodeError):
             continue
         found = True
+        try:
+            text = (h / "link_state").read_text(encoding="ascii", errors="strict")
+        except (OSError, UnicodeDecodeError) as e:                           # B4-VER-m1: an lpfc host we cannot read
+            out.unavailable[f"lpfc.{h.name}.link"] = f"link_state unreadable: {type(e).__name__}"
+            continue
         out.signals.append({"id": f"lpfc.{h.name}.link", "class": "state", "provenance": label, "ts": ts,
                             "value": classify_lpfc(text),
                             "states": {"ready": 0.0, "admin_down": 0.0, "up_not_ready": 0.5, "down": 1.0},

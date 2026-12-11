@@ -169,5 +169,37 @@ def test_sampler_validation():
         SwitchSampler().sample({"pools": {}})        # no timestamp
 
 
+def test_pool_names_are_sanitised_and_bracket_references_resolve():   # B4-VER-n1
+    config = {"BUFFER_POOL|egress_pool": {"size": "1000"}, "BUFFER_POOL|../evil": {"size": "1"}, "BUFFER_POOL|a b": {"size": "1"},
+              "BUFFER_PROFILE|prof": {"pool": "[BUFFER_POOL|egress_pool]", "dynamic_th": "0"},
+              "BUFFER_PROFILE|other": {"pool": "[BUFFER_PROFILE|egress_pool]", "dynamic_th": "0"},
+              "BUFFER_QUEUE|Ethernet0|3": {"profile": "[BUFFER_PROFILE|prof]"},
+              "BUFFER_QUEUE|Ethernet0|4": {"profile": "other"}}
+    counters = {"COUNTERS_QUEUE_NAME_MAP": {"Ethernet0:3": "oid:1", "Ethernet0:4": "oid:2"},
+                "COUNTERS_BUFFER_POOL_NAME_MAP": {"../x": "oid:9", "egress_pool": "oid:8"}}
+    snap = from_sonic(counters, config, None, ts=1.0)
+    assert set(snap["pools"]) == {"egress_pool"}
+    assert snap["queues"]["Ethernet0:3"]["pool"] == "egress_pool"
+    assert snap["queues"]["Ethernet0:4"]["pool"] is None                  # a reference to the wrong table is not a pool
+
+
+@pytest.mark.parametrize("snap", [{"ts": 1.0, "pools": []}, {"ts": 1.0, "queues": {"q": "x"}},
+                                  {"ts": 1.0, "queues": {"q": {"counters": {"SAI_NOT_A_STAT": "1"}}}},
+                                  {"ts": 1.0, "pools": {"p": {"size": 10, "counters": {1: "1", "a": "2"}}}},
+                                  {"ts": 1.0, "queues": {"q": {"bound": True, "pool": "p", "threshold": {"dynamic": 10 ** 6},
+                                                               "watermark": 5}}, "pools": {"p": {"size": 100}}}])
+def test_malformed_snapshot_parts_are_unavailable(snap):                # B4-VER-M6
+    r = SwitchSampler().sample(snap)
+    assert r.unavailable
+
+
+@pytest.mark.parametrize("args", [([], {}), ({}, []), ({"COUNTERS_QUEUE_NAME_MAP": []}, {1: {}}), ("x", "y")])
+def test_from_sonic_raises_only_value_error(args):                      # B4-VER-M6
+    try:
+        from_sonic(*args, None, ts=1.0)
+    except ValueError:
+        pass
+
+
 def test_fixture_is_attributed():
     assert FIX["_license"].startswith("Apache-2.0") and "sonic-utilities" in FIX["_source"]

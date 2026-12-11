@@ -14,13 +14,12 @@ profile shipped with IAIso carries gauge values: those are operator choices, not
 """
 from __future__ import annotations
 
-import math
 import re
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
-from iaiso_integrations.gauge import AdapterReading
+from iaiso_integrations.gauge import AdapterReading, finite, strict_input
 
 __all__ = ["GaugeProfile", "NodeGauge", "rollup", "LEVELS", "STATISTICS"]
 
@@ -28,6 +27,10 @@ LEVELS = ("fleet", "organisation", "jurisdiction")
 STATISTICS = ("max", "p95", "mean")            # strictest first
 EPS = 1e-9                                     # spec/gauge §4 threshold tolerance
 _GROUP = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
+
+
+def _id_ok(s: object) -> bool:
+    return isinstance(s, str) and 0 < len(s) <= 128 and "\x00" not in s and not s.startswith("#")
 
 
 @dataclass(frozen=True)
@@ -40,24 +43,33 @@ class GaugeProfile:
     statistic: dict = field(default_factory=lambda: {lvl: "max" for lvl in LEVELS})
 
     def __post_init__(self):
-        if not (0 <= self.elevated_threshold < self.escalation_threshold <= 1):
+        if not (finite(self.elevated_threshold) and finite(self.escalation_threshold)
+                and 0 <= self.elevated_threshold < self.escalation_threshold <= 1):
             raise ValueError("need 0 <= elevated_threshold < escalation_threshold <= 1")
         if self.fail_policy not in ("fail_closed", "exclude"):
             raise ValueError("fail_policy must be fail_closed or exclude")
-        if not (isinstance(self.max_age, (int, float)) and math.isfinite(self.max_age) and self.max_age > 0):
+        if not (finite(self.max_age) and self.max_age > 0):
             raise ValueError("max_age must be > 0")
-        if set(self.statistic) - set(LEVELS) or any(v not in STATISTICS for v in self.statistic.values()):
+        if not all(_id_ok(r) for r in self.required):
+            raise ValueError("required holds gauge signal ids (spec/gauge §1.1: 1-128 code points, no U+0000, no leading '#')")
+        if not isinstance(self.statistic, dict) or set(self.statistic) - set(LEVELS) \
+                or any(not isinstance(v, str) or v not in STATISTICS for v in self.statistic.values()):
             raise ValueError(f"statistic maps {LEVELS} to one of {STATISTICS}")
 
     @classmethod
+    @strict_input
     def from_json(cls, section: dict) -> "GaugeProfile":
         """A profile's optional "gauge" section; unknown keys are refused (a typo must not silently loosen policy)."""
+        if not isinstance(section, dict):                                    # B4-VER-M6
+            raise ValueError("a gauge profile section is an object")
         known = {"escalation_threshold", "elevated_threshold", "fail_policy", "max_age", "required", "statistic"}
         extra = set(section) - known
         if extra:
-            raise ValueError(f"unknown gauge profile keys: {sorted(extra)}")
+            raise ValueError(f"unknown gauge profile keys: {sorted(map(str, extra))}")
+        if not isinstance(section.get("statistic", {}), dict):
+            raise ValueError("statistic must be an object")
         base = cls()
-        stat = {**base.statistic, **(section.get("statistic") or {})}
+        stat = {**base.statistic, **section.get("statistic", {})}
         req = section.get("required", [])
         if not isinstance(req, list) or not all(isinstance(r, str) for r in req):
             raise ValueError("required must be a list of ids")
@@ -65,17 +77,20 @@ class GaugeProfile:
                    section.get("fail_policy", base.fail_policy), section.get("max_age", base.max_age), frozenset(req), stat)
 
     @classmethod
+    @strict_input
     def overlay_from_json(cls, section: dict) -> "GaugeProfile":
         """An overlay (organisation, jurisdiction): fields it does not set are neutral (the loosest legal values), so
         composing it changes only what it names. With from_json's defaults an overlay that set only `required` would
         also have tightened the base's thresholds and statistics (found by test_empty_overlay_changes_nothing)."""
+        if not isinstance(section, dict) or not isinstance(section.get("statistic", {}), dict):     # B4-VER-M6
+            raise ValueError("an overlay section is an object (statistic an object)")
         neutral = {"escalation_threshold": 1.0, "elevated_threshold": 1.0 - 1e-6, "fail_policy": "exclude", "max_age": 1e18,
                    "statistic": {lvl: "mean" for lvl in LEVELS}}
         merged = {**neutral, **{k: v for k, v in section.items() if k != "statistic"},
-                  "statistic": {**neutral["statistic"], **(section.get("statistic") or {})}}
+                  "statistic": {**neutral["statistic"], **section.get("statistic", {})}}
         if "escalation_threshold" in section and "elevated_threshold" not in section:
             merged["elevated_threshold"] = min(merged["elevated_threshold"], section["escalation_threshold"] - 1e-6) \
-                if isinstance(section["escalation_threshold"], (int, float)) else merged["elevated_threshold"]
+                if finite(section["escalation_threshold"]) else merged["elevated_threshold"]
         return cls.from_json(merged)
 
     @classmethod
@@ -113,13 +128,24 @@ class NodeGauge:
         from iaiso.gauge import evaluate
         ts = time.time() if now is None else now
         merged = AdapterReading()
-        for a in self.adapters:
+        failed: list[str] = []
+        for k, a in enumerate(self.adapters):
+            sid = f"adapter.{k}.{getattr(a, '__qualname__', 'unknown')}"[:128]
             try:
-                merged.extend(a(now=ts))
+                got = a(now=ts)
+                if not isinstance(got, AdapterReading):
+                    raise TypeError(f"returned {type(got).__name__}, not AdapterReading")
+                merged.extend(got)
             except Exception as e:  # noqa: BLE001 - an adapter that breaks its contract is reported, never fatal
-                merged.unavailable[f"adapter.{getattr(a, '__qualname__', 'unknown')}"] = f"{type(e).__name__}: {e}"
-        result = evaluate(self.profile.config(ts), merged.signals)
-        return {"node": self.node_id, "ts": ts, "groups": self.groups, "result": result, "unavailable": merged.unavailable}
+                merged.unavailable[sid] = f"{type(e).__name__}: {str(e)[:200]}"
+                failed.append(sid)
+        # B4-VER-m4: a broken adapter is a required signal that is missing, so fail_closed drives the node to 1
+        # (exclude leaves it listed in `missing`). Its signals cannot silently drop out of the node's gauge.
+        cfg = self.profile.config(ts)
+        cfg["required"] = sorted(set(cfg["required"]) | set(failed))
+        result = evaluate(cfg, merged.signals)
+        return {"node": self.node_id, "ts": ts, "groups": self.groups, "result": result, "unavailable": merged.unavailable,
+                "adapter_failures": failed}
 
 
 def rollup(reports: Iterable[dict], profile: GaugeProfile | None = None) -> dict:
@@ -128,8 +154,12 @@ def rollup(reports: Iterable[dict], profile: GaugeProfile | None = None) -> dict
     profile = profile or GaugeProfile()
     out: dict = {lvl: {} for lvl in LEVELS}
     buckets: dict = {lvl: {} for lvl in LEVELS}
+    unavail: dict = {}
+    failures: dict = {}
     for r in reports:
         res = r["result"]
+        unavail[r["node"]] = len(r.get("unavailable") or {})
+        failures[r["node"]] = len(r.get("adapter_failures") or [])
         for lvl in LEVELS:
             g = r.get("groups", {}).get(lvl)
             if g is not None:
@@ -143,5 +173,8 @@ def rollup(reports: Iterable[dict], profile: GaugeProfile | None = None) -> dict
             worst = sorted(members, key=lambda m: (-m[1]["gauge"], m[0]))[0]
             out[lvl][g] = {"statistic": stat, "value": value, "band": profile.band(value), "summary": summary,
                            "worst_node": worst[0], "worst_dominant": worst[1]["dominant"],
-                           "nodes": sorted(n for n, _ in members)}
+                           "nodes": sorted(n for n, _ in members),
+                           # B4-VER-m4: what the nodes could not read is visible at every level
+                           "unavailable": sum(unavail[n] for n, _ in members),
+                           "adapter_failures": sum(failures[n] for n, _ in members)}
     return out

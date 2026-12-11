@@ -127,7 +127,35 @@ def test_node_gauge_reports_a_broken_adapter_instead_of_failing():
     def broken(now):
         raise RuntimeError("driver gone")
     r = NodeGauge("n1", [_fixed([_occ("q", 0.7)]), broken]).read(now=10.0)
-    assert r["result"]["gauge"] == pytest.approx(0.5) and any(k.startswith("adapter.") and "driver gone" in v for k, v in r["unavailable"].items())
+    assert any(k.startswith("adapter.") and "driver gone" in v for k, v in r["unavailable"].items())
+    # B4-VER-m4: the broken adapter is a missing required signal, so the default fail_closed policy drives the node to 1
+    assert r["adapter_failures"] == ["adapter.1.test_node_gauge_reports_a_broken_adapter_instead_of_failing.<locals>.broken"]
+    assert r["result"]["gauge"] == 1.0 and r["result"]["missing"] == r["adapter_failures"]
+    loose = NodeGauge("n1", [_fixed([_occ("q", 0.7)]), broken], GaugeProfile(fail_policy="exclude")).read(now=10.0)
+    assert loose["result"]["gauge"] == pytest.approx(0.5) and loose["result"]["missing"] == loose["adapter_failures"]
+
+
+def test_node_gauge_adapter_returning_the_wrong_type_is_a_failure():   # B4-VER-m4
+    r = NodeGauge("n1", [lambda now: {"signals": []}]).read(now=1.0)
+    assert r["result"]["gauge"] == 1.0 and len(r["adapter_failures"]) == 1
+
+
+def test_rollup_counts_unavailable_and_adapter_failures():             # B4-VER-m4
+    def broken(now):
+        raise OSError("gone")
+    ok = NodeGauge("a", [_fixed([_occ("q", 0.1)])], groups={"fleet": "f"}).read(now=1.0)
+    bad = NodeGauge("b", [_fixed([_occ("q", 0.1)]), broken], groups={"fleet": "f"}).read(now=1.0)
+    f = rollup([ok, bad])["fleet"]["f"]
+    assert f["adapter_failures"] == 1 and f["unavailable"] == 1 and f["value"] == 1.0 and f["worst_node"] == "b"
+
+
+@pytest.mark.parametrize("section", [[], "x", {"required": ["#0"]}, {"required": ["a\u0000b"]}, {"required": [""]},
+                                     {"statistic": []}, {"escalation_threshold": 10 ** 400}, {"max_age": "1"}])
+def test_profile_json_rejects_malformed_sections(section):              # B4-VER-M6: ValueError, never another error
+    with pytest.raises(ValueError):
+        GaugeProfile.from_json(section)
+    with pytest.raises(ValueError):
+        GaugeProfile.overlay_from_json(section)
 
 
 def test_node_gauge_required_signal_missing_fails_closed():

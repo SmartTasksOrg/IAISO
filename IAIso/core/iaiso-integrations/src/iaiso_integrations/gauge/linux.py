@@ -13,13 +13,24 @@ import re
 import time
 from pathlib import Path
 
-from iaiso_integrations.gauge import AdapterReading, label_for
+from iaiso_integrations.gauge import AdapterReading, label_for, strict_input
 
 __all__ = ["read_decimal", "thermal_zones", "find_hwmon", "NetdevSampler", "NETDEV_COUNTERS", "psi", "parse_psi"]
 
 NETDEV_COUNTERS = ("rx_dropped", "tx_dropped", "rx_errors", "tx_errors")
 _DECIMAL = re.compile(r"-?[0-9]{1,20}")
-_SAFE_NAME = re.compile(r"[A-Za-z0-9_.:@-]{1,64}")
+_SAFE_RE = re.compile(r"[A-Za-z0-9_.:@-]{1,64}")
+
+
+class _SafeName:
+    """Interface and zone names that become signal ids and path parts: printable, short, never '.' or '..'
+    (B4-VER-n2: '..' as an interface name would have read /sys/class/statistics)."""
+    @staticmethod
+    def fullmatch(name: object) -> bool:
+        return isinstance(name, str) and bool(_SAFE_RE.fullmatch(name)) and name not in (".", "..")
+
+
+_SAFE_NAME = _SafeName()
 
 
 def read_decimal(path: Path, signed: bool = False) -> int | None:
@@ -50,7 +61,7 @@ def thermal_zones(root: str = "/sys", now: float | None = None) -> AdapterReadin
             kind = (z / "type").read_text(encoding="ascii").strip()
         except (OSError, UnicodeDecodeError):
             kind = ""
-        name = kind if _SAFE_NAME.fullmatch(kind or "") else z.name
+        name = kind if _SAFE_NAME.fullmatch(kind) else z.name
         if milli is None:
             out.unavailable[f"thermal.{name}"] = f"{z / 'temp'} unreadable"
             continue
@@ -127,6 +138,7 @@ PSI = (("cpu", "some", 0.2, 0.6), ("memory", "some", 0.2, 0.6), ("memory", "full
 _PSI_LINE = re.compile(r"(some|full) avg10=([0-9]{1,3}\.[0-9]{2}) avg60=([0-9]{1,3}\.[0-9]{2}) avg300=([0-9]{1,3}\.[0-9]{2}) total=([0-9]{1,20})")
 
 
+@strict_input
 def parse_psi(text: str) -> dict[str, float]:
     """{'some': avg10, 'full': avg10} from one /proc/pressure file. Strict: ValueError on any other line."""
     out: dict[str, float] = {}

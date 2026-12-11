@@ -115,8 +115,8 @@ def test_devlink_health_states_and_error_rate():
 
 
 @pytest.mark.parametrize("bad", ["not json", json.dumps({"nope": 1}), json.dumps({"health": {"../x": []}}),
-                                 json.dumps({"health": {"pci/0": [{"reporter": "fw", "state": "healthy", "error": -1, "recover": 0}]}}),
-                                 json.dumps({"health": {"pci/0": [{"reporter": "fw", "state": "healthy", "error": True, "recover": 0}]}})])
+                                 json.dumps({"health": {"pci/0": [{"reporter": "fw", "state": 7, "error": 0, "recover": 0}]}}),
+                                 json.dumps({"health": {"pci/0": ["fw"]}}), "[" * 100000])     # B4-VER-M6: no raise
 def test_devlink_bad_output_is_unavailable(bad):
     r = io.DevlinkHealthSampler(source=lambda: bad).sample(now=1.0)
     assert r.signals == [] and "devlink.health" in r.unavailable
@@ -164,6 +164,71 @@ def test_run_trusted_timeout_exit_and_no_shell(tmp_path):
         io.run_trusted(bad, [])
     echo = _tool(tmp_path, 'printf "%s" "$1"')
     assert io.run_trusted(echo, ["$(id)"]) == "$(id)"                      # argument passed as data, never a shell
+
+
+@pytest.mark.skipif(os.geteuid() != 0, reason="ownership changes need root")
+def test_run_trusted_checks_the_real_file_and_its_directories(tmp_path):   # B4-VER-n3
+    good = _tool(tmp_path, "echo real")
+    link = tmp_path / "link"
+    link.symlink_to(good)
+    assert io.run_trusted(str(link), []).strip() == "real"                 # the resolved path runs
+    open_dir = tmp_path / "open"
+    open_dir.mkdir()
+    os.chmod(open_dir, 0o777)                                              # world-writable, not sticky
+    tool = open_dir / "t"
+    tool.write_text("#!/bin/sh\necho x\n")
+    os.chmod(tool, 0o755)
+    with pytest.raises(io.TrustedToolError, match="directory"):
+        io.run_trusted(str(tool), [])
+    user_dir = tmp_path / "user"
+    user_dir.mkdir()
+    os.chown(user_dir, 1000, 1000)
+    t2 = user_dir / "t"
+    t2.write_text("#!/bin/sh\necho x\n")
+    os.chmod(t2, 0o755)
+    with pytest.raises(io.TrustedToolError, match="directory"):
+        io.run_trusted(str(t2), [])
+    (tmp_path / "link2").symlink_to(t2)
+    with pytest.raises(io.TrustedToolError, match="directory"):             # a symlink in a good place does not help
+        io.run_trusted(str(tmp_path / "link2"), [])
+
+
+@pytest.mark.skipif(os.geteuid() != 0, reason="ownership changes need root")
+def test_run_trusted_bounds_output(tmp_path):                              # B4-VER-n3
+    big = _tool(tmp_path, "head -c 300000 /dev/zero")
+    assert len(io.run_trusted(big, [], max_output=400000)) == 300000
+    with pytest.raises(io.TrustedToolError, match="larger than"):
+        io.run_trusted(big, [], max_output=100000)
+    endless = _tool(tmp_path, "yes")
+    with pytest.raises(io.TrustedToolError, match="larger than"):
+        io.run_trusted(endless, [], max_output=65536, timeout=10.0)
+
+
+def test_devlink_non_integer_error_count_keeps_the_state():               # B4-VER-n4
+    for err in (-1, True, "unlimited", 2 ** 64):
+        doc = {"health": {"pci/0": [{"reporter": "fw", "state": "error", "error": err, "recover": 0}]}}
+        r = io.DevlinkHealthSampler(source=lambda d=doc: json.dumps(d)).sample(now=1.0)
+        assert [s["id"] for s in r.signals] == ["devlink.pci/0.fw.state"]
+        assert "not an unsigned 64-bit integer" in r.unavailable["devlink.pci/0.fw.errors"]
+
+
+def test_storcli_missing_parts_are_listed():                              # B4-VER-m1
+    doc = {"Controllers": [{"Command Status": {"Status": "Success"}, "Response Data": {
+        "Basics": {"Controller": 0}, "Status": {"Controller Status": "Optimal"},
+        "VD LIST": [{"DG/VD": "0/0", "State": "Optl"}, {"State": "Optl"}], "Cachevault_Info": [{"Model": "CVPM02"}]}},
+        "junk", {"Response Data": {"VD LIST": 5}}]}
+    r = io.storcli_signals(doc, 1.0, "replayed")
+    assert [s["id"] for s in r.signals] == ["megaraid.c0.status", "megaraid.c0.vd0_0"]
+    assert set(r.unavailable) == {"megaraid.c0.vd_entry1", "megaraid.c0.cachevault0", "megaraid.c1", "megaraid.c2.status", "megaraid.c2.vd"}
+
+
+def test_lpfc_unreadable_link_state_is_listed(tmp_path):                   # B4-VER-m1
+    h = tmp_path / "class" / "scsi_host" / "host3"
+    h.mkdir(parents=True)
+    (h / "proc_name").write_text("lpfc\n")
+    (h / "link_state").write_bytes(b"\xff\xfe")
+    r = io.lpfc_links(str(tmp_path), now=1.0)
+    assert r.signals == [] and "lpfc.host3.link" in r.unavailable and "lpfc" not in r.unavailable
 
 
 def test_run_trusted_refuses_directories_and_missing(tmp_path):
