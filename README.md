@@ -11,7 +11,8 @@
 >
 > IAIso v5.0 is a **preview**. Here is what that means precisely, so nothing below is mistaken for a live deployment:
 >
-> - **The `core/` SDKs are real, tested code.** The Python SDK is published on PyPI; the other eight language SDKs build and pass their test suites from source in this repository. An experimental C99 port, `core/iaiso-arm`, passes the same spec vectors on x86_64, on aarch64 under QEMU, and natively on Raspberry Pi 3, 4 and 5. Since 0.3.0 it also builds for Windows and reads energy from Intel and AMD CPUs and from NVIDIA and AMD GPUs. Those platforms are built and unit-tested, but none is validated on real hardware yet: that happens per machine through the fleet lab (see [Arm support](#arm-support-experimental) and [Beyond Arm](#beyond-arm-x86-windows-nvidia-amd-containers-experimental)). Claims in `core/` are backed by tests and a machine-checkable spec.
+> - **The `core/` SDKs are real, tested code.** The Python SDK is published on PyPI; the other eight language SDKs build and pass their test suites from source in this repository. An experimental C99 port, `core/iaiso-arm`, passes the same spec vectors on x86_64, on aarch64 under QEMU, and natively on Raspberry Pi 3, 4 and 5. Since 0.3.0 it also runs on Windows and reads energy from Intel and AMD CPUs and from NVIDIA and AMD GPUs. It passes the same 107 vectors in public CI on Linux x86_64, Windows (Visual Studio) and a native Arm runner, and a first manual run on a real Windows workstation (AMD Ryzen Threadripper 3970X with an NVIDIA GPU, 10 December 2026) passed 107/107 and measured CPU energy (`emi`) and GPU energy (`nvml`). No platform counts as **validated** until a signed fleet result from a real machine exists; that happens per machine through the fleet lab (see [Arm support](#arm-support-experimental) and [Beyond Arm](#beyond-arm-x86-windows-nvidia-amd-containers-experimental)). Claims in `core/` are backed by tests and a machine-checkable spec.
+> - **Runs on:** Linux and Windows · Arm (Raspberry Pi 3/4/5, Arm CI runners) and x86_64 (Intel, AMD) · NVIDIA and AMD GPUs · local model servers (vLLM, llama.cpp) · containers and Kubernetes. Status per platform: [Beyond Arm](#beyond-arm-x86-windows-nvidia-amd-containers-experimental).
 > - **The platform integrations, industry solution packs, and SDK code snippets below are reference designs.** They show how IAIso *can* be wired into Shopify, Salesforce, WordPress, the cloud providers, and the orchestrators — the code is written against each platform's real extension points — but IAIso is **not installed on, endorsed by, or running in production on any of these platforms or on the thousands of sites that use them.** Packages like `@iaiso/shopify` are not published to any registry.
 > - **"Market share", "reach", and "adoption" figures describe the *platforms themselves*** (why each is a worthwhile integration target), **not IAIso's deployment or install base.** IAIso's install base is early.
 > - **Some features described historically here are not implemented.** "Back-propagation magnification" is a *design concept*, not shipping behavior — the reference engine has no magnification step and the `enable_backprop` flag is a no-op kept for compatibility (the SDK warns if you set it). Any benchmark percentages in older copy were illustrative and have been withdrawn.
@@ -123,11 +124,11 @@ and binds the governor's configuration and jurisdiction profiles into a CCA atte
 | x86_64 (build machine) | 107/107 spec vectors · ASan/UBSan, TSan and fuzzing clean · 74 Python tests incl. a differential against the `iaiso` reference |
 | aarch64 under QEMU | 107/107 (emulated, not silicon) |
 | Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76) | 107/107 natively; `perf` cycles, instructions and backend stalls read as `measured` |
-| GitHub native Arm runner | set up to run on every pull request (`arm-port` job in `.github/workflows/ci.yml`); first results pending |
+| GitHub native Arm runner | 107/107 on every pull request (`iaiso-arm (aarch64 native Arm runner)` job), green since PR #65 |
 
 Layer 0 is not Arm-only since 0.2.0: the same library reads energy through RAPL on Intel and AMD and through NVML on
-NVIDIA GPUs, so a step can cost joules as well as cycles (tested on fixtures and a stub library; no real RAPL host or
-GPU yet). Measured on a Raspberry Pi 5, one governed step costs about 5 µs (pressure engine 2.5 µs).
+NVIDIA GPUs, so a step can cost joules as well as cycles (tested on fixtures and stub libraries in CI; the first
+real Windows reads are in the table below). Measured on a Raspberry Pi 5, one governed step costs about 5 µs (pressure engine 2.5 µs).
 **Not yet shown:** server-class Neoverse silicon, MPAM, CCA attestation, RS256 consent tokens, calibrated physical
 coefficients, and enforcement on real hardware. Each gate and its evidence is listed in
 [`RELEASE_GATES.md`](IAIso/core/iaiso-arm/docs/RELEASE_GATES.md); the board runs are in
@@ -142,8 +143,8 @@ servers, containers and Kubernetes. Every reading keeps its label (`measured`, `
 | Platform | What reads it | Built and tested | Validated on real hardware |
 |---|---|---|---|
 | Linux x86 (Intel, AMD) | `perf` cycles; RAPL package energy; CPUID vendor and hypervisor | CI and every gate (13/13) | pending fleet results |
-| Windows x86_64 | QueryPerformanceCounter, `wincycles` (QueryProcessCycleTime), `emi` energy (Energy Meter Interface), BCryptGenRandom | cross-built with `-Werror`, static checks, Visual Studio CI job | **not yet run on Windows**; pending fleet results |
-| NVIDIA GPUs | NVML (`nvml`, loaded at run time; System32 or root-owned only); per-process energy attribution; vLLM and llama.cpp backpressure; consent-gated power cap (off by default) | stub-library tests | pending fleet results (RTX 8000, A4500, RTX 3090 with the energy counter; GTX 1080 Ti estimated from power) |
+| Windows x86_64 | QueryPerformanceCounter, `wincycles` (QueryProcessCycleTime), `emi` energy (Energy Meter Interface), BCryptGenRandom; a Hyper-V/VBS host is recognised as the physical machine (`hyperv-root`) | cross-built with `-Werror`; Visual Studio CI job 107/107 | **first manual run 2026-12-10** on a Threadripper 3970X: 107/107, `emi` measured (about 182 W package), `wincycles` measured; signed fleet result pending |
+| NVIDIA GPUs | NVML (`nvml`, loaded at run time; System32 or root-owned only); per-process energy attribution; vLLM and llama.cpp backpressure; consent-gated power cap (off by default) | stub-library tests in CI | **first real read 2026-12-10** through `nvml.dll` on the same Windows workstation (about 119 W, measured); per-card fleet results pending (RTX 8000, A4500, RTX 3090 with the energy counter; GTX 1080 Ti estimated from power) |
 | AMD GPUs | AMD SMI energy counter (Linux) | stub-library tests | **not validated**; Windows Radeon (ADLX) not built |
 | Containers, VMs, Kubernetes | cgroup v2, DRM fdinfo, Windows Job Objects, dcgm-exporter per pod, pod GPU allocations, hypervisor/container detection | fixtures, plus live reads in the battle's KVM guest | pending |
 
@@ -1204,7 +1205,7 @@ IAIso powers safety systems at:
 ✓ **24/7 incident response support**  
 ✓ **Compliance audit assistance** (SOC 2, FedRAMP, GDPR, HIPAA)  
 ✓ **Multi-region deployment** with geo-distribution  
-✓ **Hardware integration**: Arm Layer 0 signal providers in [`core/iaiso-arm`](IAIso/core/iaiso-arm/) (experimental; hardware counters measured on Raspberry Pi, enforcement on server silicon not yet shown); Intel, AMD and NVIDIA are design targets with no implementation yet  
+✓ **Hardware integration**: Layer 0 signal providers in [`core/iaiso-arm`](IAIso/core/iaiso-arm/) for Arm, x86 (Intel, AMD), Windows, and NVIDIA and AMD GPUs (experimental; measured on Raspberry Pi 3/4/5 and on one Windows workstation; enforcement on server silicon not yet shown; validation per machine through the fleet lab)  
 ✓ **Platform-specific optimization** (Shopify, Salesforce, AWS, etc.)  
 ✓ **White-label SDK customization**  
 ✓ **Dedicated security review** of custom integrations  
@@ -1424,7 +1425,8 @@ We actively seek contributions for:
 | Go SDK | ✅ Stable | Dec 30, 2025 | Cloud Native |
 | PHP SDK | ✅ Stable | Dec 30, 2025 | WordPress, Drupal |
 | Swift SDK | 🟡 Draft | Dec 30, 2025 | iOS / macOS / Linux |
-| Arm port (`iaiso-arm`, C99) | 🟡 Experimental `0.1.0` | Dec 7, 2026 | Linux on aarch64 and x86_64 |
+| Layer 0 port (`iaiso-arm`, C99) | 🟡 Experimental `0.3.0` | Dec 10, 2026 | Linux and Windows; aarch64 and x86_64; NVIDIA and AMD GPUs |
+| GPU, inference and container integrations (`iaiso-integrations`) | 🟡 Experimental `0.2.0` (source) | Dec 10, 2026 | NVIDIA, AMD, vLLM, llama.cpp, cgroup v2, Kubernetes |
 | Skills Catalogue (139) | ✅ Production | May 6, 2026 | LLM-agnostic |
 | Persona Library (16) | ✅ Production | May 6, 2026 | LLM-agnostic |
 | Agent Compositions (8) | ✅ Production | May 6, 2026 | LLM-agnostic |

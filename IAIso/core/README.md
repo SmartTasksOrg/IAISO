@@ -18,7 +18,7 @@ conformance vectors.
 | **PHP** | [`iaiso-php/`](iaiso-php/) | Composer (`iaiso/iaiso`) | Stable · `0.4.1` · 67/67 conformance · 53 tests |
 | **Swift** | [`iaiso-swift/`](iaiso-swift/) | SwiftPM (10 library products) | Draft · `0.4.1-draft` · run `swift test` to validate |
 | **Ruby** | [`iaiso-ruby/`](iaiso-ruby/) | RubyGems (`iaiso`) | Stable · `0.4.1` · 67/67 conformance · 54 tests |
-| **C99 for Arm, x86 and Windows** | [`iaiso-arm/`](iaiso-arm/) | source (`make`, `make windows-kit`, CMake), Python binding | Experimental · `0.3.0` · 107/107 vectors incl. 2.0 and hostile, x86_64 + aarch64 (QEMU) + Raspberry Pi 3/4/5 silicon · Windows built, not yet run on Windows · Layer 0: perf, RAPL, EMI, wincycles, NVML, AMD SMI (AMD unvalidated) · HS256 only |
+| **C99 for Arm, x86 and Windows** | [`iaiso-arm/`](iaiso-arm/) | source (`make`, `make windows-kit`, CMake), Python binding | Experimental · `0.3.0` · 107/107 vectors incl. 2.0 and hostile, x86_64 + aarch64 (QEMU) + Raspberry Pi 3/4/5 silicon · Windows: Visual Studio CI 107/107, first manual run on a Threadripper 3970X 2026-12-10 (`emi` and NVIDIA `nvml` energy measured) · Layer 0: perf, RAPL, EMI, wincycles, NVML, AMD SMI (AMD unvalidated) · HS256 only |
 | **Python integrations** | [`iaiso-integrations/`](iaiso-integrations/) | source only | Experimental · `0.2.0` · 269 tests · OT, CNC, agent frameworks, NVIDIA/AMD GPUs, inference servers, containers and Kubernetes |
 
 Each SDK directory is **self-contained**: source code, tests,
