@@ -221,7 +221,9 @@ impl Issuer {
 
         let header = Header::new(self.opts.algorithm.to_jwt());
         let key = match self.opts.algorithm {
-            SignatureAlgorithm::HS256 => EncodingKey::from_secret(&self.opts.signing_key),
+            // jsonwebtoken 12: an empty HMAC secret is an error, not a key that signs with nothing
+            SignatureAlgorithm::HS256 => EncodingKey::from_secret(&self.opts.signing_key)
+                .map_err(|e| ConsentError::SigningFailed(e.to_string()))?,
             SignatureAlgorithm::RS256 => EncodingKey::from_rsa_pem(&self.opts.signing_key)
                 .map_err(|e| ConsentError::SigningFailed(e.to_string()))?,
         };
@@ -297,7 +299,8 @@ impl Verifier {
         validation.validate_exp = false;
 
         let key = match self.opts.algorithm {
-            SignatureAlgorithm::HS256 => DecodingKey::from_secret(&self.opts.verification_key),
+            SignatureAlgorithm::HS256 => DecodingKey::from_secret(&self.opts.verification_key)
+                .map_err(|e| ConsentError::InvalidToken(e.to_string()))?,
             SignatureAlgorithm::RS256 => DecodingKey::from_rsa_pem(&self.opts.verification_key)
                 .map_err(|e| ConsentError::InvalidToken(e.to_string()))?,
         };
@@ -426,6 +429,71 @@ mod tests {
 
     fn fixed_clock(t: i64) -> Clock {
         std::sync::Arc::new(move || t)
+    }
+
+    /// PEM text for DER bytes (the RS256 test key is generated at run time, never stored).
+    fn pem(label: &str, der: &[u8]) -> Vec<u8> {
+        use base64::Engine;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(der);
+        let mut out = format!("-----BEGIN {label}-----\n");
+        for chunk in b64.as_bytes().chunks(64) {
+            out.push_str(std::str::from_utf8(chunk).unwrap());
+            out.push('\n');
+        }
+        out.push_str(&format!("-----END {label}-----\n"));
+        out.into_bytes()
+    }
+
+    #[test]
+    fn rs256_issue_verify_roundtrip() {
+        // jsonwebtoken 12 has no crypto backend unless a feature selects one; this fails if none is linked
+        use aws_lc_rs::encoding::{AsDer, Pkcs8V1Der, PublicKeyX509Der};
+        use aws_lc_rs::rsa::{KeyPair, KeySize};
+        use aws_lc_rs::signature::KeyPair as _;
+        let kp = KeyPair::generate(KeySize::Rsa2048).unwrap();
+        let private_der: Pkcs8V1Der = kp.as_der().unwrap();
+        let public_der: PublicKeyX509Der = kp.public_key().as_der().unwrap();
+        let label_private = ["PRIVATE", "KEY"].join(" ");
+        let issuer = Issuer::new(IssuerOptions {
+            signing_key: pem(&label_private, private_der.as_ref()),
+            algorithm: SignatureAlgorithm::RS256,
+            issuer: "iaiso".to_string(),
+            default_ttl_seconds: 3600,
+            clock: Some(fixed_clock(1_700_000_000)),
+        });
+        let scope = issuer.issue("user-rsa", vec!["tools.read".into()], None, None, None).unwrap();
+        let verifier = Verifier::new(VerifierOptions {
+            verification_key: pem("PUBLIC KEY", public_der.as_ref()),
+            algorithm: SignatureAlgorithm::RS256,
+            issuer: "iaiso".to_string(),
+            revocation_list: None,
+            leeway_seconds: 5,
+            clock: Some(fixed_clock(1_700_000_001)),
+        });
+        let v = verifier.verify(&scope.token, None).unwrap();
+        assert_eq!(v.subject, "user-rsa");
+        assert!(v.grants("tools.read"));
+        // a token whose signature was altered does not verify
+        let mut bad = scope.token.clone();
+        let last = bad.pop().unwrap();
+        bad.push(if last == 'A' { 'B' } else { 'A' });
+        assert!(verifier.verify(&bad, None).is_err());
+    }
+
+    #[test]
+    fn empty_hmac_secret_is_refused() {
+        // jsonwebtoken 9 signed with an empty HS256 secret; 12 refuses it, and so does the issuer
+        let issuer = Issuer::new(IssuerOptions {
+            signing_key: Vec::new(),
+            algorithm: SignatureAlgorithm::HS256,
+            issuer: "iaiso".to_string(),
+            default_ttl_seconds: 3600,
+            clock: Some(fixed_clock(1_700_000_000)),
+        });
+        assert!(matches!(
+            issuer.issue("user-1", vec!["tools.search".into()], None, None, None),
+            Err(ConsentError::SigningFailed(_))
+        ));
     }
 
     #[test]
