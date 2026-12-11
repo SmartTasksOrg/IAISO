@@ -109,21 +109,27 @@ def _row(db: dict, key: str) -> dict:
     return r if isinstance(r, dict) else {}
 
 
+MAX_INDEX = 63            # queue / PG index bound per key (SONiC uses 0-15); battle 4 recheck F2
+MAX_PORTS_PER_KEY = 512
+MAX_BOUND_OBJECTS = 65536  # per table, over all keys of a dump
+_INDEX = re.compile(r"[0-9]{1,2}")
+
+
 def _expand(key: str) -> list[str]:
-    """'BUFFER_QUEUE|Ethernet0,Ethernet4|3-4' -> ['Ethernet0:3', 'Ethernet0:4', 'Ethernet4:3', 'Ethernet4:4']."""
+    """'BUFFER_QUEUE|Ethernet0,Ethernet4|3-4' -> ['Ethernet0:3', 'Ethernet0:4', 'Ethernet4:3', 'Ethernet4:4'].
+    Bounded (battle 4 recheck F2: '0-1000000000000' never finished): indices 0..63, at most 512 ports per key;
+    a key outside the bounds expands to nothing."""
     parts = key.split("|")
     if len(parts) != 3:
         return []
-    out = []
-    for port in parts[1].split(","):
-        rng = parts[2]
-        lo, _, hi = rng.partition("-")
-        if not lo.isdigit() or (hi and not hi.isdigit()):
-            continue
-        for i in range(int(lo), int(hi or lo) + 1):
-            if _NAME.fullmatch(port):
-                out.append(f"{port}:{i}")
-    return out
+    lo, _, hi = parts[2].partition("-")
+    if not _INDEX.fullmatch(lo) or (hi and not _INDEX.fullmatch(hi)):
+        return []
+    a, b = int(lo), int(hi or lo)
+    ports = parts[1].split(",")
+    if a > b or b > MAX_INDEX or len(ports) > MAX_PORTS_PER_KEY:
+        return []
+    return [f"{port}:{i}" for port in ports if _NAME.fullmatch(port) for i in range(a, b + 1)]
 
 
 def _threshold(profile: dict) -> dict | None:
@@ -159,6 +165,8 @@ def from_sonic(counters_db: dict, config_db: dict, state_db: dict | None = None,
                 name = _profile_name(v.get("profile", ""))
                 for obj in _expand(k):
                     out[obj] = profiles.get(name, {}) if name else {}
+                if len(out) > MAX_BOUND_OBJECTS:
+                    raise ValueError(f"more than {MAX_BOUND_OBJECTS} {prefix.rstrip('|')} objects in the dump")
         return out
 
     snap: dict = {"ts": ts, "pools": {}, "queues": {}, "pgs": {}, "ports": {}, "asic": {}}

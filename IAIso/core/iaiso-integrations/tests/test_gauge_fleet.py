@@ -135,6 +135,20 @@ def test_node_gauge_reports_a_broken_adapter_instead_of_failing():
     assert loose["result"]["gauge"] == pytest.approx(0.5) and loose["result"]["missing"] == loose["adapter_failures"]
 
 
+def test_a_signal_cannot_stand_in_for_a_failed_adapter():               # battle 4 recheck F11
+    def broken(now):
+        raise RuntimeError("x")
+    fid = "adapter.1.test_a_signal_cannot_stand_in_for_a_failed_adapter.<locals>.broken"
+    r = NodeGauge("n1", [_fixed([_occ(fid, 0.1)]), broken]).read(now=10.0)
+    assert r["result"]["gauge"] == 1.0 and r["result"]["missing"] == [fid] and "adapter.shadowed" in r["unavailable"]
+
+
+def test_overlong_ids_are_named_in_unavailable():                       # battle 4 recheck F9
+    long_id = "devlink." + "x" * 200
+    r = NodeGauge("n1", [_fixed([_occ(long_id, 0.1)])]).read(now=10.0)
+    assert r["result"]["gauge"] == 1.0 and any(long_id[:100] in v for v in r["unavailable"].values())
+
+
 def test_node_gauge_adapter_returning_the_wrong_type_is_a_failure():   # B4-VER-m4
     r = NodeGauge("n1", [lambda now: {"signals": []}]).read(now=1.0)
     assert r["result"]["gauge"] == 1.0 and len(r["adapter_failures"]) == 1

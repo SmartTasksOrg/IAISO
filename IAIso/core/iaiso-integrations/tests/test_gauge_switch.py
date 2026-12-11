@@ -169,6 +169,22 @@ def test_sampler_validation():
         SwitchSampler().sample({"pools": {}})        # no timestamp
 
 
+@pytest.mark.parametrize("key", ["BUFFER_QUEUE|Ethernet0|0-1000000000000", "BUFFER_QUEUE|Ethernet0|0-64",
+                                 "BUFFER_QUEUE|Ethernet0|5-3", "BUFFER_QUEUE|Ethernet0|\u00b2",
+                                 "BUFFER_QUEUE|" + ",".join(f"Ethernet{i}" for i in range(513)) + "|0"])
+def test_expand_is_bounded(key):                                          # battle 4 recheck F2
+    import time
+    t0 = time.monotonic()
+    assert _expand(key) == [] and time.monotonic() - t0 < 0.5
+
+
+def test_dump_with_too_many_bound_objects_is_refused():                   # battle 4 recheck F2
+    config = {"BUFFER_QUEUE|" + ",".join(f"Ethernet{k * 512 + i}" for i in range(512)) + "|0-63": {"profile": "p"}
+              for k in range(3)}                                          # 3 x 512 x 64 = 98,304 objects
+    with pytest.raises(ValueError, match="more than"):
+        from_sonic({}, config, None, ts=1.0)
+
+
 def test_pool_names_are_sanitised_and_bracket_references_resolve():   # B4-VER-n1
     config = {"BUFFER_POOL|egress_pool": {"size": "1000"}, "BUFFER_POOL|../evil": {"size": "1"}, "BUFFER_POOL|a b": {"size": "1"},
               "BUFFER_PROFILE|prof": {"pool": "[BUFFER_POOL|egress_pool]", "dynamic_th": "0"},

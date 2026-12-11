@@ -204,6 +204,30 @@ def test_run_trusted_bounds_output(tmp_path):                              # B4-
         io.run_trusted(endless, [], max_output=65536, timeout=10.0)
 
 
+@pytest.mark.skipif(os.geteuid() != 0, reason="ownership changes need root")
+def test_run_trusted_deadline_covers_a_child_holding_stdout(tmp_path):    # battle 4 recheck F5
+    import time
+    tool = _tool(tmp_path, "(sleep 20; echo late) &\necho early")
+    t0 = time.monotonic()
+    with pytest.raises(io.TrustedToolError, match="output still open"):
+        io.run_trusted(tool, [], timeout=1.0)
+    assert time.monotonic() - t0 < 4.0
+
+
+@pytest.mark.parametrize("cs", ["Failure", ["Success"], 0, {"Status": "Failure"}])
+def test_storcli_command_status_must_be_success(cs):                      # battle 4 recheck F6
+    doc = {"Controllers": [{"Command Status": cs, "Response Data": {"Status": {"Controller Status": "Optimal"}}}]}
+    r = io.storcli_signals(doc, 1.0, "replayed")
+    assert r.signals == [] and "megaraid.c0" in r.unavailable
+
+
+def test_lpfc_unreadable_proc_name_is_listed(tmp_path):                   # battle 4 recheck F7
+    h = tmp_path / "class" / "scsi_host" / "host5"
+    (h / "proc_name").mkdir(parents=True)                                 # a directory: reading it fails
+    r = io.lpfc_links(str(tmp_path), now=1.0)
+    assert "lpfc.host5" in r.unavailable
+
+
 def test_devlink_non_integer_error_count_keeps_the_state():               # B4-VER-n4
     for err in (-1, True, "unlimited", 2 ** 64):
         doc = {"health": {"pci/0": [{"reporter": "fw", "state": "error", "error": err, "recover": 0}]}}

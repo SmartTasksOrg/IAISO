@@ -206,6 +206,12 @@ def _netdev(tmp_path, iface, **counters):
         (d / k).write_text(f"{v}\n")
 
 
+def test_netdev_refused_names_are_listed(tmp_path):                      # battle 4 recheck F8
+    s = NetdevSampler(interfaces=["eth0", "..", "eth#0"], root=str(tmp_path))
+    r = s.sample(now=1.0)
+    assert "2 interface name(s)" in r.unavailable["net.names"]
+
+
 def test_netdev_primes_then_gives_rates(tmp_path):
     _netdev(tmp_path, "lan1", rx_dropped=100, tx_dropped=0, rx_errors=5, tx_errors=0)
     s = NetdevSampler(root=str(tmp_path), scale=10.0)
@@ -241,7 +247,7 @@ def test_netdev_unreadable_counter_is_unavailable_and_reprimes(tmp_path):
 def test_netdev_skips_unsafe_interface_names(tmp_path):
     _netdev(tmp_path, "eth0", rx_dropped=1)
     s = NetdevSampler(interfaces=["eth0", "../../etc"], root=str(tmp_path), counters=("rx_dropped",))
-    assert set(s.sample(now=1.0).unavailable) == {"net.eth0.rx_dropped"}
+    assert set(s.sample(now=1.0).unavailable) == {"net.eth0.rx_dropped", "net.names"}   # refused names are listed (F8)
 
 
 def test_netdev_rejects_bad_scale():

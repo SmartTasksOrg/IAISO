@@ -96,18 +96,25 @@ class NetdevSampler:
         self.root, self.interfaces, self.counters, self.scale, self.max_age = root, interfaces, tuple(counters), scale, max_age
         self._prev: dict[str, tuple[int, float]] = {}
 
-    def _ifaces(self) -> list[str]:
+    def _ifaces(self) -> tuple[list[str], list[str]]:
+        """(usable names, names refused by the safe-name rule)."""
         base = Path(self.root) / "class" / "net"
         if self.interfaces is not None:
-            return [i for i in self.interfaces if _SAFE_NAME.fullmatch(i)]
-        return sorted(p.name for p in base.iterdir() if _SAFE_NAME.fullmatch(p.name)) if base.is_dir() else []
+            names = list(self.interfaces)
+        else:
+            names = sorted(p.name for p in base.iterdir()) if base.is_dir() else []
+        ok = [i for i in names if _SAFE_NAME.fullmatch(i)]
+        return ok, [i for i in names if not _SAFE_NAME.fullmatch(i)]
 
     def sample(self, now: float | None = None) -> AdapterReading:
         out = AdapterReading()
         ts = time.time() if now is None else now
         label = label_for(self.root == "/sys")
-        ifaces = self._ifaces()
-        if not ifaces:
+        ifaces, refused = self._ifaces()
+        if refused:                                                        # battle 4 recheck F8: never silently
+            out.unavailable["net.names"] = f"{len(refused)} interface name(s) outside [A-Za-z0-9_.:@-]{{1,64}}: " \
+                + ", ".join(repr(str(n))[:40] for n in refused[:5])
+        if not ifaces and not refused:
             out.unavailable["net"] = f"no interfaces under {Path(self.root) / 'class' / 'net'}"
         for iface in ifaces:
             for c in self.counters:

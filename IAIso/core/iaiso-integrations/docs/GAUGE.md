@@ -35,7 +35,9 @@ weight above is a placeholder until it is calibrated on real traces (B4-IPG-Q01)
   List the signals that matter for a node in the profile's `required`; under the default `fail_closed` policy a
   missing required signal drives the gauge to 1.
 - On malformed or hostile input, parsers (`parse_*`, `from_sonic`, `GaugeProfile.from_json`, `report_from_gpu_sample`)
-  raise `ValueError` and nothing else; readers and samplers list what they could not use in `unavailable`. An adapter
+  raise `ValueError` and nothing else; readers and samplers list what they could not use in `unavailable`. Two
+  samplers raise `ValueError` when the call itself is unusable: `SwitchSampler.sample` (a snapshot that is not an
+  object, or no timestamp) and `vsphere_signals` (a `vcpus` that is not a mapping). An adapter
   that raises anyway is reported by `NodeGauge` as `adapter.<n>.<name>` and treated as a missing required signal:
   under `fail_closed` the node reads 1, under `exclude` it is listed in `missing`. Roll-ups count both per group.
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import stat
 import subprocess
 import threading
@@ -88,36 +89,55 @@ def run_trusted(path: str, argv: list[str], timeout: float = 5.0, check_owner: b
                 raise TrustedToolError(f"{path}: directory {d} is not root-owned and closed to group and world writes")
     try:
         p = subprocess.Popen([real, *argv], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             shell=False, env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"})
+                             shell=False, env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"},
+                             start_new_session=True)     # its own process group, so its children can be stopped too
     except OSError as e:
         raise TrustedToolError(f"{path}: {e}") from e
     chunks: list[bytes] = []
     size = [0]
 
+    def kill_group() -> None:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
     def drain() -> None:
         assert p.stdout is not None
-        while True:
-            b = p.stdout.read(65536)
-            if not b:
-                return
-            size[0] += len(b)
-            if size[0] > max_output:
-                p.kill()
-                return
-            chunks.append(b)
+        try:
+            while True:
+                b = p.stdout.read(65536)
+                if not b:
+                    return
+                size[0] += len(b)
+                if size[0] > max_output:
+                    kill_group()
+                    return
+                chunks.append(b)
+        except (OSError, ValueError):
+            return
 
+    # Battle 4 recheck F5: the deadline covers the whole call. A tool that exits while a child of it keeps stdout
+    # open used to hold the call past its timeout; now the group is killed and the call refused.
+    deadline = time.monotonic() + timeout
     t = threading.Thread(target=drain, daemon=True)
     t.start()
     try:
         rc = p.wait(timeout=timeout)
     except subprocess.TimeoutExpired as e:
-        p.kill()
+        kill_group()
         p.wait()
+        t.join(timeout=1.0)
         raise TrustedToolError(f"{path}: timed out after {timeout} s") from e
-    finally:
+    t.join(timeout=max(0.0, deadline - time.monotonic()))
+    if t.is_alive():
+        kill_group()
         t.join(timeout=1.0)
         if p.stdout is not None:
             p.stdout.close()
+        raise TrustedToolError(f"{path}: output still open after the tool exited; stopped at the {timeout} s deadline")
+    if p.stdout is not None:
+        p.stdout.close()
     if size[0] > max_output:
         raise TrustedToolError(f"{path}: output larger than {max_output} bytes")
     if rc != 0:
@@ -332,8 +352,10 @@ def storcli_signals(doc: dict, ts: float, provenance: str) -> AdapterReading:
 def _storcli_controller(out: AdapterReading, i: int, c: object, ts: float, provenance: str) -> None:
     states = {**STATUS_STATES, "not_optimal": 1.0}
     rd = c.get("Response Data") if isinstance(c, dict) else None
-    cs = c.get("Command Status", {}) if isinstance(c, dict) else {}
-    if not isinstance(rd, dict) or (isinstance(cs, dict) and cs.get("Status") not in (None, "Success")):
+    cs = c.get("Command Status") if isinstance(c, dict) else None
+    # battle 4 recheck F6: a Command Status that is not an object (e.g. "Failure") is not a success
+    ok = cs is None or (isinstance(cs, dict) and cs.get("Status") in (None, "Success"))
+    if not isinstance(rd, dict) or not ok:
         out.unavailable[f"megaraid.c{i}"] = "controller query did not succeed"
         return
     basics = rd.get("Basics") if isinstance(rd.get("Basics"), dict) else {}
@@ -412,7 +434,8 @@ def lpfc_links(root: str = "/sys", now: float | None = None) -> AdapterReading:
         try:
             if (h / "proc_name").read_text(encoding="ascii").strip() != "lpfc":
                 continue
-        except (OSError, UnicodeDecodeError):
+        except (OSError, UnicodeDecodeError) as e:                           # battle 4 recheck F7
+            out.unavailable[f"lpfc.{h.name}"] = f"proc_name unreadable ({type(e).__name__}): may be an lpfc host"
             continue
         found = True
         try:

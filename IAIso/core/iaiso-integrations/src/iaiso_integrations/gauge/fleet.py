@@ -30,7 +30,8 @@ _GROUP = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 
 
 def _id_ok(s: object) -> bool:
-    return isinstance(s, str) and 0 < len(s) <= 128 and "\x00" not in s and not s.startswith("#")
+    return isinstance(s, str) and 0 < len(s) <= 128 and "\x00" not in s and not s.startswith("#") \
+        and not any("\ud800" <= ch <= "\udfff" for ch in s)
 
 
 @dataclass(frozen=True)
@@ -141,6 +142,15 @@ class NodeGauge:
                 failed.append(sid)
         # B4-VER-m4: a broken adapter is a required signal that is missing, so fail_closed drives the node to 1
         # (exclude leaves it listed in `missing`). Its signals cannot silently drop out of the node's gauge.
+        if failed:   # battle 4 recheck F11: a signal can never stand in for a failed adapter's id
+            shadow = [s for s in merged.signals if isinstance(s, dict) and s.get("id") in failed]
+            if shadow:
+                merged.signals = [s for s in merged.signals if not (isinstance(s, dict) and s.get("id") in failed)]
+                merged.unavailable["adapter.shadowed"] = f"{len(shadow)} signal(s) used a failed adapter's id; dropped"
+        for k, s in enumerate(merged.signals):   # battle 4 recheck F9: an id the gauge will refuse keeps its name here
+            sid = s.get("id") if isinstance(s, dict) else None
+            if isinstance(sid, str) and not _id_ok(sid):
+                merged.unavailable[f"invalid_id.{k}"] = f"id refused by the gauge (fails closed): {sid[:200]!r}"
         cfg = self.profile.config(ts)
         cfg["required"] = sorted(set(cfg["required"]) | set(failed))
         result = evaluate(cfg, merged.signals)
