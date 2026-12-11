@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "iaiso-integrations"
-version = "0.2.0"
+version = "0.3.0"
 description = "IAIso governance for OT/SCADA conduits, CNC machine tools, AI agent frameworks, NVIDIA GPUs and local inference servers (experimental)"
 readme = "README.md"
 license = { text = "Apache-2.0" }

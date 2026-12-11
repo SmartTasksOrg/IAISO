@@ -61,4 +61,4 @@ def test_f14_job_object_struct_sizes():
 
 def test_f15_version_is_consistent():
     import iaiso_integrations
-    assert iaiso_integrations.__version__ == "0.2.0"
+    assert iaiso_integrations.__version__ == "0.3.0"   # 0.3.0: gpu/ by vendor (layout only)

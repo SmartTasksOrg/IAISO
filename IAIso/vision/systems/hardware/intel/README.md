@@ -1,9 +1,9 @@
 # IAIso v5.0 + Intel Integration
 
 > **Vision document.** This page describes intended Intel integration; its code samples are illustrative and not
-> part of any package. What is implemented and tested today: [`core/iaiso-arm`](../../../../core/iaiso-arm/) Layer 0
+> part of any package. What is implemented and tested today: [`core/iaiso-hw`](../../../../core/iaiso-hw/) Layer 0
 > (perf, RAPL, Windows EMI and wincycles, CPUID) and [`core/iaiso-integrations`](../../../../core/iaiso-integrations/) (cgroup v2 and DRM fdinfo for i915/xe GPUs). Per-machine status:
-> [`HARDWARE_MATRIX.md`](../../../../core/iaiso-arm/docs/HARDWARE_MATRIX.md). (Battle 3, B3-DOC-D01.)
+> [`HARDWARE_MATRIX.md`](../../../../core/iaiso-hw/docs/HARDWARE_MATRIX.md). Code, tests and measurements for this platform: [X86.md](../../../../core/iaiso-hw/docs/platforms/X86.md). (Battle 3, B3-DOC-D01.)
 
 
 **System Type**: hardware

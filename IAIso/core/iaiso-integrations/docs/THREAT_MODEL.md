@@ -1,7 +1,7 @@
 # iaiso-integrations threat model
 
 Scope: the OT gateway, the CNC readers and governed upload, the agent framework adapters, and the kits. The C Layer 0
-(`iaiso-arm`) has its own model (`IAIso/core/iaiso-arm/docs/THREAT_MODEL.md`, AT1-AT16).
+(`iaiso-hw`) has its own model (`IAIso/core/iaiso-hw/docs/THREAT_MODEL.md`, AT1-AT16).
 
 **What IAIso is not.** It is not a safety function. Safety instrumented systems, interlocks, emergency stop, safe
 torque off and certified functional safety stay outside it and must keep working with IAIso stopped. IAIso governs

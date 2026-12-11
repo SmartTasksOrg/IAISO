@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (experimental)
+
+GPU code by vendor, to match the hardware layer (`iaiso-hw` 0.4.0). Layout only; every public name is unchanged.
+- `gpu/nvidia/` (`nvml.py`, `backend.py` with `NvmlBackend`) and `gpu/amd/` (`amdsmi.py` with `AmdSmiBackend`);
+  `backends.py`, `monitor.py`, `actuator.py` and `cli.py` stay in `gpu/` because they work with any vendor.
+- Old paths still work: `iaiso_integrations.gpu.nvml` is the same module object as `gpu.nvidia.nvml` (patching one
+  patches the other), `gpu.amd` exports `AmdSmiBackend`, and `gpu.backends.NvmlBackend` is re-exported.
+  `tests/test_gpu_layout.py` pins all of this.
+
 ## 0.2.0 (experimental)
 
 PR #65 follow-up:
