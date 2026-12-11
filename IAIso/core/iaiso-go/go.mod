@@ -2,6 +2,8 @@ module github.com/SmartTasksOrg/IAISO/IAIso/core/iaiso-go
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	github.com/goccy/go-yaml v1.19.2
 	github.com/golang-jwt/jwt/v5 v5.4.0

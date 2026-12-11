@@ -182,11 +182,11 @@ impl Default for IssuerOptions {
     }
 }
 
-/// Mints signed consent tokens.
 /// jsonwebtoken 12 picks a crypto backend by itself only when exactly one of its backend features is on. An application
 /// whose other dependencies also enable `jsonwebtoken/rust_crypto` gets both (Cargo merges features), and then every
 /// sign and verify would panic. IAIso is built with AWS-LC, so it installs that provider once, unless the application
-/// has already chosen one.
+/// has already chosen one. An application that wants a different provider must install it before it creates the
+/// first IAIso issuer or verifier: after that, AWS-LC is installed and a later `install_default` returns `Err`.
 fn ensure_crypto_provider() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
@@ -196,6 +196,7 @@ fn ensure_crypto_provider() {
     });
 }
 
+/// Mints signed consent tokens.
 pub struct Issuer {
     opts: IssuerOptions,
     clock: Clock,
