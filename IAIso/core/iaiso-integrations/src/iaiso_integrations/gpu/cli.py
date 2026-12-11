@@ -11,7 +11,7 @@ import platform
 import sys
 import time
 
-from . import nvml as _nvml
+from .nvidia import nvml as _nvml
 from .amd import AmdSmiBackend
 from .backends import NvmlBackend, SimulatedBackend
 from .monitor import GpuMonitor

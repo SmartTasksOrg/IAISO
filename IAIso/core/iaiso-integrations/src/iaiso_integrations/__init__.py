@@ -3,4 +3,4 @@
 Experimental (0.2.0). IAIso is not a safety function: it governs actions an AI proposes; interlocks, safety
 instrumented systems, e-stop and certified functional safety stay outside it.
 """
-__version__ = "0.2.0"
+__version__ = "0.3.0"

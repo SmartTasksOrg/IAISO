@@ -1,4 +1,4 @@
-"""Tighten-only profiles for the action governor (same rule as iaiso-arm's C profiles: composition never loosens).
+"""Tighten-only profiles for the action governor (same rule as iaiso-hw's C profiles: composition never loosens).
 
 A profile JSON: {"id", "pressure": {PressureConfig fields}, "governor": {"approval_ttl_seconds", "max_signal_age_s"},
 "evidence": [obligation -> mechanism rows], "status": "draft" | "reviewed"}."""

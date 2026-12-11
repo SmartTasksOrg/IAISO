@@ -369,7 +369,7 @@ def test_nvml_load_rules(tmp_path):
     ("C:\\Windows\\System32\\", False),
 ])
 def test_windows_trust_rule_matches_c(path, ok):
-    """Same cases as iaiso-arm tests/test_win.c (WIN-D03)."""
+    """Same cases as iaiso-hw tests/test_win.c (WIN-D03)."""
     assert nvml.windows_path_trusted(path, "C:\\Windows\\system32") is ok
 
 

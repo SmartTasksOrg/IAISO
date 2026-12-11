@@ -1,0 +1,29 @@
+{
+ "id": "eu-ai-act-high-risk",
+ "kind": "jurisdiction",
+ "disclaimer": "Illustrative starting point for an operator, not legal advice. The thresholds are operator choices that make IAIso escalate earlier; they are not values any law prescribes. Have counsel confirm every reference before relying on it.",
+ "evidence_status": "Articles 9, 12, 14 and 15 are mapped in the IAIso EU AI Act skill (atlas: iaiso_skills/iaiso-compliance-eu-ai-act). The six-month minimum log retention (Articles 19 and 26(6)) comes from the model's own knowledge and is NOT in the atlas corpus: unmet evidence.",
+ "retention_days": 183,
+ "tighten": {
+  "escalation_threshold": 0.75,
+  "post_release_lock": true
+ },
+ "obligations": [
+  {
+   "ref": "Article 12 record-keeping",
+   "iaiso_evidence": "every engine.* and layer0.* event, hash-chained by the sink"
+  },
+  {
+   "ref": "Article 14 human oversight",
+   "iaiso_evidence": "engine.escalation and layer0.locked reach a human before work continues"
+  },
+  {
+   "ref": "Article 15 accuracy, robustness, cybersecurity",
+   "iaiso_evidence": "conformance results, hostile-input refusals, attestation binding"
+  },
+  {
+   "ref": "Articles 19 and 26(6) log retention (at least six months)",
+   "iaiso_evidence": "retention_days >= 183 in the deployment's audit sink"
+  }
+ ]
+}
