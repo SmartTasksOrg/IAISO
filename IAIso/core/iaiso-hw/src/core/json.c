@@ -242,8 +242,12 @@ int jw_raw(char *buf, size_t cap, size_t *pos, const char *s) {
 }
 int jw_str(char *buf, size_t cap, size_t *pos, const char *s) {
     if (!s) return jw_raw(buf, cap, pos, "null");
+    return jw_strn(buf, cap, pos, s, strlen(s));
+}
+/* B4-SEC-D01: by length, so a parsed string with an embedded U+0000 is written back whole (as \u0000). */
+int jw_strn(char *buf, size_t cap, size_t *pos, const char *s, size_t n) {
     if (jw_raw(buf, cap, pos, "\"")) return -1;
-    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+    for (const unsigned char *p = (const unsigned char *)s, *end = p + n; p < end; p++) {
         char e[8];
         switch (*p) {
         case '"': strcpy(e, "\\\""); break; case '\\': strcpy(e, "\\\\"); break;
@@ -275,7 +279,7 @@ int jw_value(char *buf, size_t cap, size_t *pos, const jv *v) {
     case J_NUM:
         if (v->is_int && fabs(v->n) < 9.007199254740992e15) { char t[32]; snprintf(t, sizeof t, "%.0f", v->n); return jw_raw(buf, cap, pos, t); }
         return jw_num(buf, cap, pos, v->n);
-    case J_STR: return jw_str(buf, cap, pos, v->s);
+    case J_STR: return jw_strn(buf, cap, pos, v->s, v->slen);
     case J_ARR:
         if (jw_raw(buf, cap, pos, "[")) return -1;
         for (int i = 0; i < v->len; i++) {

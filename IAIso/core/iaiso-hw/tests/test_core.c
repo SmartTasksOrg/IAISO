@@ -106,6 +106,24 @@ static void test_json_rejections(void) {
     json_free(&a);
 }
 
+/* Battle 4 (B4-SEC-D01): re-serialising a parsed string stopped at an embedded U+0000, so consent metadata came back
+ * (and was signed) shorter than given, and the gauge conformance runner fed "a" instead of "a\u0000b". */
+static void test_json_nul_round_trip(void) {
+    const char *in = "{\"k\":\"a\\u0000b\",\"n\":[\"x\\u0000\"]}";
+    jarena a = {0}; char pe[64], out[128]; size_t pos = 0;
+    jv *v = json_parse(&a, in, strlen(in), pe, sizeof pe);
+    CHECK(v && jw_value(out, sizeof out, &pos, v) == 0, "jw_value failed");
+    CHECK(v && !strcmp(out, in), "round trip lost data: %s", out);
+    json_free(&a);
+    uint8_t key[32]; memset(key, 7, sizeof key);
+    const char *sc[] = {"tools.read"};
+    char tok[2048]; iaiso_consent_scope s; char err[IAISO_ERR_LEN];
+    CHECK(iaiso_consent_issue(key, 32, "iaiso", "alice", sc, 1, NULL, "{\"note\":\"ok\\u0000tail\"}", 1000, 60, "j-n", tok, sizeof tok) > 0,
+          "issue with NUL in metadata failed");
+    CHECK(iaiso_consent_verify(tok, key, 32, "iaiso", 1010, 0, NULL, NULL, NULL, &s, err) == IAISO_CONSENT_OK, "verify: %s", err);
+    CHECK(strstr(s.metadata_json, "ok\\u0000tail") != NULL, "metadata truncated: %s", s.metadata_json);
+}
+
 /* Found by the independent release verifier (round 5). */
 static void test_verifier_findings(void) {
     const char *sc[] = {"tools"}; char tok[1024], err[IAISO_ERR_LEN]; iaiso_consent_scope s;
@@ -157,6 +175,7 @@ int main(void) {
     test_verify_reentrant();
     test_jwt_rejections();
     test_json_rejections();
+    test_json_nul_round_trip();
     printf("test_core: %s (%d failure(s))\n", fails ? "FAILED" : "ok", fails);
     return fails ? 1 : 0;
 }
