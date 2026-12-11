@@ -4,7 +4,7 @@
 
 | Gate | Command | Result |
 |---|---|---|
-| GAUGE1 adapters | `pytest tests/test_gauge_*.py` | 276 tests: SoC 43, switch 36, I/O 40, XPU and vSphere 17, fleet and PSI 127 (100 of them random tighten-only pairs), live check 3, hostile input 10 (300 seeds over 15 entry points: parsers raise only ValueError, readers never raise); fail-before files in the battle proof of work |
+| GAUGE1 adapters | `pytest tests/test_gauge_*.py` | 291 tests: SoC 44, switch 42, I/O 46, XPU and vSphere 17, fleet and PSI 129 (100 of them random tighten-only pairs), live check 3, hostile input 10 (300 seeds over 15 entry points: parsers raise only ValueError, readers never raise); fail-before files in the battle proof of work |
 | GAUGE2 one gauge for every family | `test_every_adapter_family_on_one_gauge` | Pi, switch, GPU and vSphere nodes evaluated and rolled up; no invalid signals |
 | GAUGE3 trust | TI-29..TI-34 | see THREAT_MODEL.md |
 | GAUGE4 live check | `tools/gauge_live_check.py` on the build machine | 21 measured signals (PSI, netdev); on the operator's Pi boards: pending |

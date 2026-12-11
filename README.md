@@ -30,8 +30,8 @@ counts as **validated** only when a signed fleet result from a real machine exis
 
 | Platform | Tested in public CI | Measured on real hardware | Guide |
 |---|---|---|---|
-| Arm (Raspberry Pi 3, 4, 5) | native Arm runner and QEMU: every spec vector (107 in CI at 0.4.0; 190 locally since battle 4) | yes: three boards, PMU counters measured | [ARM](IAIso/core/iaiso-hw/docs/platforms/ARM.md) |
-| x86 Linux (Intel, AMD) | x86_64: every spec vector (190 locally since battle 4), sanitizers, fuzzing | not on a physical host yet | [X86](IAIso/core/iaiso-hw/docs/platforms/X86.md) |
+| Arm (Raspberry Pi 3, 4, 5) | native Arm runner and QEMU: every spec vector (107 in CI at 0.4.0; 190 locally since battle 4, not yet in CI) | yes: three boards, PMU counters measured | [ARM](IAIso/core/iaiso-hw/docs/platforms/ARM.md) |
+| x86 Linux (Intel, AMD) | x86_64: every spec vector (107 in CI at 0.4.0; 190 locally since battle 4, not yet in CI), sanitizers, fuzzing | not on a physical host yet | [X86](IAIso/core/iaiso-hw/docs/platforms/X86.md) |
 | Windows x86_64 | Visual Studio: every spec vector; kit cross-built | yes: Threadripper 3970X, manual run | [WINDOWS](IAIso/core/iaiso-hw/docs/platforms/WINDOWS.md) |
 | NVIDIA GPUs | stub library, simulated cards | yes: one GPU, energy measured | [NVIDIA](IAIso/core/iaiso-hw/docs/platforms/NVIDIA.md) |
 | AMD GPUs | stub library | no | [AMD](IAIso/core/iaiso-hw/docs/platforms/AMD.md) |
@@ -54,7 +54,7 @@ counts as **validated** only when a signed fleet result from a real machine exis
 | Specification | 1.2 (with 2.0 pressure vectors and the Pressure Gauge 1.0) | 190 conformance vectors (107 + 83 gauge) |
 | `iaiso` Python SDK | 0.4.1 ([PyPI](https://pypi.org/project/iaiso/)) | CI |
 | `iaiso-hw` C99 hardware layer | 0.4.0 (source) | CI on x86_64, native Arm, QEMU, Windows |
-| `iaiso-integrations` | 0.3.0 + gauge adapters (source) | 553 tests locally (battle 4); CI reruns them on this branch, plus CrewAI |
+| `iaiso-integrations` | 0.3.0 + gauge adapters (source) | CI at 0.3.0, plus CrewAI; 568 tests locally in battle 4, not yet in CI |
 | Node.js, Go, Rust, Java, C#, PHP, Ruby SDKs | 0.4.x (source) | CI jobs pass |
 | Swift SDK | 0.4.1-draft | CI job does not build on Linux yet (non-blocking) |
 
@@ -177,7 +177,7 @@ and binds the governor's configuration and jurisdiction profiles into a CCA atte
 
 | Where it has run | Result |
 |---|---|
-| x86_64 (build machine) | 190/190 spec vectors (battle 4; 107/107 before the gauge) · ASan/UBSan, TSan and fuzzing (`fuzz_gauge` included) clean · 154 Python tests incl. differentials against the `iaiso` reference |
+| x86_64 (build machine) | 190/190 spec vectors (battle 4; 107/107 before the gauge) · ASan/UBSan, TSan and fuzzing (`fuzz_gauge` included) clean · 173 Python tests incl. differentials against the `iaiso` reference |
 | aarch64 under QEMU | 190/190 (battle 4; emulated, not silicon) |
 | Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76) | 107/107 natively on 2026-12-07 (before the gauge vectors); `perf` cycles, instructions and backend stalls read as `measured` |
 | GitHub native Arm runner | every spec vector on every pull request (`iaiso-hw (aarch64 native Arm runner)` job), green since PR #65 |

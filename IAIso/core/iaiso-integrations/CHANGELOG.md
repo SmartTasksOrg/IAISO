@@ -15,6 +15,11 @@ roll-ups count unavailable signals and adapter failures; `run_trusted` checks th
 above it and bounds a tool's output (8 MiB); SONiC pool names are sanitised and `[BUFFER_POOL|x]` references resolve;
 devlink counts that are not integers keep the reporter's state.
 
+Recheck fixes (battle 4): SONiC binding keys are bounded (indices 0-63, 512 ports a key, 65,536 objects a table);
+`run_trusted` stops the tool's whole process group at its deadline, also when a child keeps stdout open; a storcli
+`Command Status` that is not an object is a failure; unreadable lpfc hosts and refused interface names are listed;
+a signal can no longer stand in for a failed adapter's id; ids the gauge will refuse are named in `unavailable`.
+
 ## 0.3.0 (experimental)
 
 GPU code by vendor, to match the hardware layer (`iaiso-hw` 0.4.0). Layout only; every public name is unchanged.
