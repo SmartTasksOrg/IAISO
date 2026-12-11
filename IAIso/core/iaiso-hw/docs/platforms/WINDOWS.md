@@ -19,7 +19,7 @@ Setup and the kit: [../WINDOWS.md](../WINDOWS.md).
 
 | Job | What runs |
 |---|---|
-| `iaiso-hw (Windows, MSVC)` | CMake + Visual Studio build; 107/107 vectors; test_core, test_win, test_amd (test_profile needs `dirent.h`, which Visual Studio lacks; the Python binding step runs but does not gate the job) |
+| `iaiso-hw (Windows, MSVC)` | CMake + Visual Studio build; every spec vector (175 since battle 4); test_core, test_win, test_amd (test_profile needs `dirent.h`, which Visual Studio lacks; the Python binding step runs but does not gate the job) |
 | `iaiso-hw Windows kit (cross-built)` | the kit built with `-Werror` and checksummed (`SHA256SUMS` over every file) |
 
 The EMI parser also runs on Linux against synthetic version 1 and 2 buffers, and the DLL trust rule has the same

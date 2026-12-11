@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (battle 4)
+
+- `iaiso_gauge_evaluate_json` / `iaiso_gauge_aggregate_json`: the IAIso Pressure Gauge 1.0 in C99 (`src/core/gauge.c`); the
+  conformance runner gains a `gauge` section: 175/175 on x86_64, aarch64 QEMU and under ASan/UBSan.
+- Fix (B4-SEC-D01): re-serialised JSON strings stopped at an embedded U+0000, so consent metadata came back, and was
+  signed at issue, shorter than given. Strings are now written by length.
+- `fabric.fingerprint(..., gauge=...)`: the node's gauge summary in `iaiso.gauge` (descriptive; never attestation).
+
 ## 0.4.0 (experimental)
 
 Renamed from `iaiso-arm` to `iaiso-hw`, with sources arranged by architecture. Layout only: no behaviour, wire format

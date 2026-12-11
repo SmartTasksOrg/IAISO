@@ -5,15 +5,17 @@ run has shown.
 
 | Gate | Command | Result |
 |---|---|---|
-| G1 spec vectors, x86_64 | `make test` | 107/107 |
-| G1 spec vectors, aarch64 | `make test-qemu` | 107/107 (QEMU user mode: emulated) |
-| G1 spec vectors, Arm silicon | native `make` on Raspberry Pi 3, 4 and 5 | 107/107 on Cortex-A53, A72 and A76 (operator run 2026-12-07, see `evidence/silicon/2026-12-07-raspberry-pi/`) |
+| G1 spec vectors, x86_64 | `make test` | 175/175 (battle 4: 107 + 68 gauge vectors); 107/107 before |
+| G1 spec vectors, aarch64 | `make test-qemu` | 175/175 (battle 4; QEMU user mode: emulated); 107/107 before |
+| G1 spec vectors, Arm silicon | native `make` on Raspberry Pi 3, 4 and 5 | 107/107 on Cortex-A53, A72 and A76 (operator run 2026-12-07, see `evidence/silicon/2026-12-07-raspberry-pi/`); the 68 gauge vectors have not run on the boards yet |
 | G2 Layer 0 off equals the spec engine | `test_hw` G2 | identical event streams over 16 steps |
 | G3 labels | `test_hw` G3, `test_binding` | every physical event labelled; QEMU labelled `emulated` |
 | G4 counter edges | `test_hw` G4 | wrap, missing counter and zero elapsed covered |
 | G5 JWT | `test_core`, fuzz | `none`, tampered signatures, keys under 256 bits, `alg` with an embedded NUL and out-of-range leeway rejected; constant-time compare |
 | G6 tighten-only | `test_profile` | 2,000 random pairs, no loosening; composed id names every profile or is refused (ARM-D14, found from the Pi logs) |
-| G7 fingerprint | `test_binding` | validates; hand-set Layer 0 fails FAB-I-006 |
+| G7 fingerprint | `test_binding` | validates; hand-set Layer 0 fails FAB-I-006; with a gauge summary (battle 4) still validates and never sets `hardware_attested` |
+| GA1 Pressure Gauge (battle 4) | `make test` (conformance `gauge`), `make sanitize`, `make test-qemu`, `make windows` | 68/68 gauge vectors in C on x86_64, aarch64 QEMU and under ASan/UBSan, the same 68 in Python (`iaiso.gauge`); `gauge.c` cross-builds for Windows (not run on Windows yet) |
+| GA2 JSON strings with U+0000 (battle 4, B4-SEC-D01) | `test_core` | re-serialised strings and consent metadata keep embedded NULs (`\u0000`); failed before the fix |
 | HW1 energy providers (0.2.0) | `test_energy`, `test_energy_binding` | RAPL sum, wrap, double-count traps, backwards fail, EACCES as `nobody`; NVML stub (all/one GPU, old driver, missing driver, backwards); combo labels and work units; provider loss locks; fixtures and stubs labelled `simulated`. No real RAPL or GPU in this build |
 | HW2 strict counter parsing (0.2.0) | `test_hw` strict numbers, `make fuzz` (`fuzz_replay`) | negative, junk, space, overflow, 9-column, out-of-range valid_mask, energy-without-column and NUL traces refused (HW-D07); long comments and CRLF read; sysfs counters must be digits and one newline (HW-D04, HW-D06); fuzz_replay 844,392 runs in 120 s and 419,727 in 60 s with no finding (battle 2 round 6) |
 | G8 no simulated measurement | `probe`, labels | perf/resctrl unavailable on the build machine and reported as such; on the three Pis `linux-perf` and `arm-generic-timer` read `measured` with live cycle counts and resctrl reported unavailable |

@@ -30,9 +30,9 @@ counts as **validated** only when a signed fleet result from a real machine exis
 
 | Platform | Tested in public CI | Measured on real hardware | Guide |
 |---|---|---|---|
-| Arm (Raspberry Pi 3, 4, 5) | native Arm runner and QEMU: 107/107 | yes: three boards, PMU counters measured | [ARM](IAIso/core/iaiso-hw/docs/platforms/ARM.md) |
-| x86 Linux (Intel, AMD) | x86_64: 107/107, sanitizers, fuzzing | not on a physical host yet | [X86](IAIso/core/iaiso-hw/docs/platforms/X86.md) |
-| Windows x86_64 | Visual Studio: 107/107; kit cross-built | yes: Threadripper 3970X, manual run | [WINDOWS](IAIso/core/iaiso-hw/docs/platforms/WINDOWS.md) |
+| Arm (Raspberry Pi 3, 4, 5) | native Arm runner and QEMU: every spec vector (175 since battle 4, 107 before) | yes: three boards, PMU counters measured | [ARM](IAIso/core/iaiso-hw/docs/platforms/ARM.md) |
+| x86 Linux (Intel, AMD) | x86_64: every spec vector (175), sanitizers, fuzzing | not on a physical host yet | [X86](IAIso/core/iaiso-hw/docs/platforms/X86.md) |
+| Windows x86_64 | Visual Studio: every spec vector; kit cross-built | yes: Threadripper 3970X, manual run | [WINDOWS](IAIso/core/iaiso-hw/docs/platforms/WINDOWS.md) |
 | NVIDIA GPUs | stub library, simulated cards | yes: one GPU, energy measured | [NVIDIA](IAIso/core/iaiso-hw/docs/platforms/NVIDIA.md) |
 | AMD GPUs | stub library | no | [AMD](IAIso/core/iaiso-hw/docs/platforms/AMD.md) |
 | Containers, VMs, Kubernetes | fixtures (plus live reads in a KVM guest, outside CI) | no | [CONTAINERS](IAIso/core/iaiso-integrations/docs/CONTAINERS.md) |
@@ -51,12 +51,32 @@ counts as **validated** only when a signed fleet result from a real machine exis
 
 | Component | Version | Tested |
 |---|---|---|
-| Specification | 1.1 (with 2.0 pressure vectors) | 107 conformance vectors |
+| Specification | 1.2 (with 2.0 pressure vectors and the Pressure Gauge 1.0) | 175 conformance vectors (107 + 68 gauge) |
 | `iaiso` Python SDK | 0.4.1 ([PyPI](https://pypi.org/project/iaiso/)) | CI |
 | `iaiso-hw` C99 hardware layer | 0.4.0 (source) | CI on x86_64, native Arm, QEMU, Windows |
-| `iaiso-integrations` | 0.3.0 (source) | CI: 276 tests, plus CrewAI |
+| `iaiso-integrations` | 0.3.0 + gauge adapters (source) | CI: 517 tests, plus CrewAI |
 | Node.js, Go, Rust, Java, C#, PHP, Ruby SDKs | 0.4.x (source) | CI jobs pass |
 | Swift SDK | 0.4.1-draft | CI job does not build on Linux yet (non-blocking) |
+
+### IAIso Pressure Gauge (battle 4, experimental)
+
+One number in `[0, 1]` from any layer of the stack, with the same arithmetic everywhere ([spec](IAIso/core/spec/gauge/README.md):
+occupancy against capacity, event rates, health states; worst bottleneck wins; missing or stale data fails closed;
+every signal says whether it was measured, simulated, replayed or emulated). Reference implementations in Python
+(`iaiso.gauge`) and C (`iaiso-hw`) pass the same 68 vectors. Adapters ([guide](IAIso/core/iaiso-integrations/docs/GAUGE.md)):
+
+| Layer | Adapter | Tested on |
+|---|---|---|
+| Broadcom SoCs (Raspberry Pi), broadband and set-top | firmware throttled state through the VideoCore mailbox, hwmon, thermal, netdev | injected mailbox and fake device trees; real boards next (live check) |
+| Any Linux, Arm or x86 | PSI cpu/memory/io | fake trees and this build machine's own `/proc/pressure` |
+| Broadcom switches (Tomahawk, Trident, Jericho) | SAI statistics, SONiC dumps: watermarks, PFC, drops, ECN, PFC watchdog | sonic-utilities' public sample databases |
+| NICs, PCIe, storage | PCIe AER, devlink health, MegaRAID (storcli), Emulex | kernel ABI formats, a public storcli fixture, fake trees |
+| AI accelerators | accelerator report contract (custom XPUs fill it; NVIDIA/AMD GPUs already do) | simulated GPUs |
+| VMware vSphere | CPU ready, usage, ballooning, disk latency, drops | govmomi-shaped samples |
+
+Nodes roll up to fleet, organisation and jurisdiction under tighten-only profiles. **Not validated:** no real Broadcom
+switch, NIC, RAID controller, Emulex HBA, custom XPU or vCenter has been read yet, and every threshold is a placeholder
+until calibrated.
 
 ## 🚀 Quick Start (5 Minutes to Safety)
 
@@ -157,10 +177,10 @@ and binds the governor's configuration and jurisdiction profiles into a CCA atte
 
 | Where it has run | Result |
 |---|---|
-| x86_64 (build machine) | 107/107 spec vectors · ASan/UBSan, TSan and fuzzing clean · 74 Python tests incl. a differential against the `iaiso` reference |
-| aarch64 under QEMU | 107/107 (emulated, not silicon) |
-| Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76) | 107/107 natively; `perf` cycles, instructions and backend stalls read as `measured` |
-| GitHub native Arm runner | 107/107 on every pull request (`iaiso-hw (aarch64 native Arm runner)` job), green since PR #65 |
+| x86_64 (build machine) | 175/175 spec vectors (battle 4; 107/107 before the gauge) · ASan/UBSan, TSan and fuzzing clean · 90 Python tests incl. a differential against the `iaiso` reference |
+| aarch64 under QEMU | 175/175 (battle 4; emulated, not silicon) |
+| Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76) | 107/107 natively on 2026-12-07 (before the gauge vectors); `perf` cycles, instructions and backend stalls read as `measured` |
+| GitHub native Arm runner | every spec vector on every pull request (`iaiso-hw (aarch64 native Arm runner)` job), green since PR #65 |
 
 Layer 0 is not Arm-only since 0.2.0: the same library reads energy through RAPL on Intel and AMD and through NVML on
 NVIDIA GPUs, so a step can cost joules as well as cycles (tested on fixtures and stub libraries in CI; the first

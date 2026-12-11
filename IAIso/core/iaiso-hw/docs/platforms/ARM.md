@@ -16,8 +16,8 @@ shown on hardware. Experimental, `iaiso-hw 0.4.0`.
 
 | Job | What runs |
 |---|---|
-| `iaiso-hw (aarch64 native Arm runner)` | every gate natively on a GitHub Arm runner: 107/107 vectors, unit tests, Python binding |
-| `iaiso-hw (aarch64 under QEMU (emulated))` | an aarch64 build under QEMU: 107/107 vectors, test_core, test_hw, test_profile; every reading is labelled `emulated` (no binding, sanitizers, fuzzing, test_energy or test_amd) |
+| `iaiso-hw (aarch64 native Arm runner)` | every gate natively on a GitHub Arm runner: every spec vector (175 since battle 4), unit tests, Python binding |
+| `iaiso-hw (aarch64 under QEMU (emulated))` | an aarch64 build under QEMU: every spec vector (175 since battle 4), test_core, test_hw, test_profile; every reading is labelled `emulated` (no binding, sanitizers, fuzzing, test_energy or test_amd) |
 
 ## Measured on real hardware
 

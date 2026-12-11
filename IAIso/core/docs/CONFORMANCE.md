@@ -40,7 +40,7 @@ spec wins**. File a bug against the reference.
 | PHP | [`core/iaiso-php/`](../iaiso-php/) | Composer `iaiso/iaiso@0.4.1` | 67/67 | 1.0 |
 | Swift | [`core/iaiso-swift/`](../iaiso-swift/) | SwiftPM `iaiso-swift@0.4.1-draft` | run `swift test` | 1.0 |
 | Ruby | [`core/iaiso-ruby/`](../iaiso-ruby/) | RubyGems `iaiso@0.4.1` | 67/67 | 1.0 |
-| C99 hardware layer (Arm, x86, Windows, GPUs) | [`core/iaiso-hw/`](../iaiso-hw/) | source, `iaiso-hw 0.4.0` (experimental; was `iaiso-arm`) | 107/107 (1.x, 2.0, hostile; HS256 only, RS256 missing); x86_64, aarch64 QEMU, native Arm runner, Windows (Visual Studio) in CI at 0.4.0; Raspberry Pi 3/4/5 at 0.1.0; Threadripper 3970X at 0.3.0 | 1.1 / 2.0 |
+| C99 hardware layer (Arm, x86, Windows, GPUs) | [`core/iaiso-hw/`](../iaiso-hw/) | source, `iaiso-hw 0.4.0` (experimental; was `iaiso-arm`) | 175/175 (1.x, 2.0, hostile, gauge 1.0; HS256 only, RS256 missing) on x86_64 and aarch64 QEMU in battle 4; 107/107 before the gauge: native Arm runner and Windows (Visual Studio) in CI at 0.4.0, Raspberry Pi 3/4/5 at 0.1.0, Threadripper 3970X at 0.3.0 | 1.2 / 2.0 |
 
 Eight of the nine ports are self-contained and were driven to 67/67 through
 compile-test-fix iteration. The Swift port was authored without an

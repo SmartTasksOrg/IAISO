@@ -148,4 +148,3 @@ def test_bound_token_sets_attested_only_for_measured():
     other = fabric.fingerprint(governor=m, node_id="x" * 26, address="iaiso://a@eu.fr.az1/l3:cpu/text.generate",
                                nonce=nonce, token_challenge=ch, profile_id="tampered")
     assert other["iaiso"]["layer0_caps"]["hardware_attested"] is False
-

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (battle 4)
+
+Pressure Gauge adapters, experimental ([docs/GAUGE.md](docs/GAUGE.md)): `gauge` (contract, provenance rule), `gauge.linux`
+(PSI, netdev drop/error rates, thermal, hwmon), `gauge.broadcom.soc` (Raspberry Pi firmware state through the mailbox),
+`gauge.broadcom.switch` (SAI / SONiC), `gauge.broadcom.io` (PCIe AER, devlink health, MegaRAID, Emulex), `gauge.accelerator`
+(accelerator report contract; GPUs as first implementer), `gauge.vmware` (vSphere), `gauge.fleet` (node gauge, roll-up,
+tighten-only gauge profiles); `tools/gauge_live_check.py`. Tests run with the in-tree `iaiso` (it has `iaiso.gauge`).
+
 ## 0.3.0 (experimental)
 
 GPU code by vendor, to match the hardware layer (`iaiso-hw` 0.4.0). Layout only; every public name is unchanged.

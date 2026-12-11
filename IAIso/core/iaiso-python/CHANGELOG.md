@@ -4,6 +4,12 @@ All notable changes to IAIso are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 numbering follows the policy in `docs/BACKWARDS_COMPATIBILITY.md`.
 
+## [Unreleased] (battle 4)
+
+- `iaiso.gauge`: reference implementation of the IAIso Pressure Gauge 1.0 (`spec/gauge`): `evaluate` and `aggregate`;
+  68 conformance vectors (`python -m iaiso.conformance spec/ --section gauge`). Spec 1.1 -> 1.2 (additive).
+- `jsonschema` in the `dev` extra (the gauge reading schema test).
+
 ## [0.4.1]
 
 ### Fixed
