@@ -35,11 +35,11 @@ counts as **validated** only when a signed fleet result from a real machine exis
 | Windows x86_64 | Visual Studio: 107/107; kit cross-built | yes: Threadripper 3970X, manual run | [WINDOWS](IAIso/core/iaiso-hw/docs/platforms/WINDOWS.md) |
 | NVIDIA GPUs | stub library, simulated cards | yes: one GPU, energy measured | [NVIDIA](IAIso/core/iaiso-hw/docs/platforms/NVIDIA.md) |
 | AMD GPUs | stub library | no | [AMD](IAIso/core/iaiso-hw/docs/platforms/AMD.md) |
-| Containers, VMs, Kubernetes | fixtures, live reads in a KVM guest | no | [CONTAINERS](IAIso/core/iaiso-integrations/docs/CONTAINERS.md) |
+| Containers, VMs, Kubernetes | fixtures (plus live reads in a KVM guest, outside CI) | no | [CONTAINERS](IAIso/core/iaiso-integrations/docs/CONTAINERS.md) |
 
 **Raspberry Pi, 2026-12-07** (native builds; [evidence](IAIso/core/iaiso-hw/evidence/silicon/2026-12-07-raspberry-pi/REPORT.md)):
 
-| Board | Conformance | Engine step | Governor step (with Layer 0 read) | HS256 verify |
+| Board | Conformance | Engine step | Governor step (simulated Layer 0 read) | HS256 verify |
 |---|---|---|---|---|
 | Pi 3 Model B+ (Cortex-A53) | 107/107 | 11.9 µs | 24.9 µs | 24.0 µs |
 | Pi 4 Model B (Cortex-A72) | 107/107 | 5.3 µs | 10.7 µs | 12.6 µs |
@@ -144,8 +144,8 @@ IAIso v5.0 contains SDK source and integration designs for the world's most-used
 | **Ruby** | `iaiso-ruby` | from source: `IAIso/core/iaiso-ruby` | source only, not published |
 | **Rust** | `iaiso-rs` | from source: `IAIso/core/iaiso-rust` | source only, not published |
 | **Swift** | `IAIsoCore` | from source: `IAIso/core/iaiso-swift` | source only, not published |
-| **C99 (Arm, x86, Windows)** | `iaiso-hw` (C library + `iaiso_hw` Python binding) | from source: `IAIso/core/iaiso-hw` (`make`, `make windows-kit`, or CMake on Windows) | source only, not published; experimental `0.3.0` |
-| **Python (OT, CNC, agent frameworks, GPUs, inference servers, containers)** | `iaiso-integrations` | from source: `IAIso/core/iaiso-integrations` | source only, not published (do not install by name); experimental `0.2.0` |
+| **C99 (Arm, x86, Windows)** | `iaiso-hw` (C library + `iaiso_hw` Python binding) | from source: `IAIso/core/iaiso-hw` (`make`, `make windows-kit`, or CMake on Windows) | source only, not published; experimental `0.4.0` |
+| **Python (OT, CNC, agent frameworks, GPUs, inference servers, containers)** | `iaiso-integrations` | from source: `IAIso/core/iaiso-integrations` | source only, not published (do not install by name); experimental `0.3.0` |
 
 ### Arm support (experimental)
 
@@ -1573,6 +1573,6 @@ Deploy anywhere in 5 minutes.
 
 **Last Updated**: December 7, 2026  
 **Framework Version**: 5.0.0  
-**Arm port**: `iaiso-hw` 0.1.0 (experimental)  
+**Hardware layer**: `iaiso-hw` 0.4.0, formerly `iaiso-arm` (experimental)  
 **Operator Runtime**: 139 skills + 16 personas + 8 agents  
 **Compatibility** (from each package manifest): Python 3.10+, Node.js 20+, .NET 8+, Java 17+, Go 1.22+, PHP 8.2+, Swift 5.9+, Rust 1.88+, Ruby 3.2+, C99 (`iaiso-hw`: GCC or Clang on Linux)

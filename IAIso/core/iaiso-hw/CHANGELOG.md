@@ -10,7 +10,7 @@ or ABI change; all 107 vectors, the unit tests, the Python binding, QEMU, CMake 
   `iaiso_hw_platform_kind` shared by the timer, perf and resctrl, and Windows providers timing through
   `iaiso_mono_ns` (same formula as the old local copy, and a failed QueryPerformanceCounter now returns 0).
 - New names: `include/iaiso_hw.h`, `libiaiso_hw`, `iaiso_hw.dll`, Python `iaiso_hw`, `IAISO_HW_LIB`,
-  `IAISO_HW_VERSION`, `tools/windows/Run-IaisoHwTests.ps1`, results `iaiso-hw-windows-<time>.json`. The old names
+  `IAISO_HW_VERSION`, `tools/windows/Run-IaisoHwTests.ps1`, results `iaiso-hw-windows-<time>.json` (their `suite` field is now `iaiso-hw-windows`). The old names
   keep working for one release: `iaiso_arm.h` includes the new header, `import iaiso_arm` is the same module,
   `IAISO_ARM_LIB` is read after `IAISO_HW_LIB`, and the kit ships `Run-IaisoArmTests.ps1` as a wrapper.
 - Unchanged on purpose: the CCA challenge string `iaiso-arm/config/1` (a wire format) and everything under

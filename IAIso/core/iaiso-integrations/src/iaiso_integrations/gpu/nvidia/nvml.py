@@ -45,7 +45,7 @@ class ProcessUtilizationSample(ctypes.Structure):
 
 
 def windows_path_trusted(module_path: str, system_dir: str) -> bool:
-    """Port of iaiso_win_path_trusted (iaiso-hw hw_energy.c, WIN-D03); the same 12 cases are tested on both sides."""
+    """Port of iaiso_win_path_trusted (iaiso-hw src/os/windows/win_trust.c, WIN-D03); the same 12 cases are tested on both sides."""
     if not module_path or not system_dir or "/" in module_path or ".." in module_path or module_path.startswith("\\\\"):
         return False
     sysd = system_dir[:-1] if system_dir.endswith("\\") else system_dir

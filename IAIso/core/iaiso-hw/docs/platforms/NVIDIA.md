@@ -20,7 +20,8 @@ Guide: [`iaiso-integrations/docs/GPU.md`](../../../iaiso-integrations/docs/GPU.m
 
 | Job | What runs |
 |---|---|
-| `iaiso-hw (x86_64)`, `iaiso-hw (Windows, MSVC)` | the C provider against a stub NVML library that marks itself, so its readings are labelled `simulated` |
+| `iaiso-hw (x86_64)` | the C provider against a stub NVML library that marks itself, so its readings are labelled `simulated` (`test_energy`; Linux only) |
+| `iaiso-hw (Windows, MSVC)` | builds the Windows NVML loader and its DLL trust rule (`test_win`); no NVML stub on Windows |
 | `iaiso-integrations (main)` | GPU, inference and containment tests (276 in the suite), with simulated GTX 1080 Ti, RTX 3090, Quadro RTX 8000 and RTX A4500 |
 
 ## Measured on real hardware

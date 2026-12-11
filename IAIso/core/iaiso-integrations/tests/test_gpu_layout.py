@@ -6,7 +6,7 @@ def test_vendor_packages_exist():
     nvidia = importlib.import_module("iaiso_integrations.gpu.nvidia")
     amd = importlib.import_module("iaiso_integrations.gpu.amd")
     assert {"Nvml", "NvmlError", "NvmlBackend"} <= set(nvidia.__all__)
-    assert amd.__all__ == ["AmdSmiBackend"]
+    assert set(amd.__all__) == {"AmdSmiBackend", "INIT_AMD_GPUS", "PROCESSOR_AMD_GPU"}
 
 
 def test_old_nvml_path_is_the_same_module():
@@ -29,3 +29,9 @@ def test_public_names_unchanged():
 def test_fleet_probe_entry_point_still_imports():
     cli = importlib.import_module("iaiso_integrations.gpu.cli")
     assert callable(cli.main)
+
+
+def test_old_amd_module_names_still_import():
+    """Verifier defect: the 0.2.x gpu/amd.py also exported its AMD SMI constants."""
+    from iaiso_integrations.gpu.amd import INIT_AMD_GPUS, PROCESSOR_AMD_GPU, AmdSmiBackend  # noqa: F401
+    assert INIT_AMD_GPUS == 2 and PROCESSOR_AMD_GPU == 1

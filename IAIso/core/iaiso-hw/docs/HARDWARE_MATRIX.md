@@ -8,7 +8,7 @@ result's signature before storing it. Regenerate this table with
 
 | Machine | CPU | Virtualised | Jobs (verified, all passed) | Layer 0 measured here | Date (UTC) |
 |---|---|---|---|---|---|
-| battle sandbox ([evidence](../evidence/fleet/2026-12-10-battle-sandbox/)) | Intel Xeon (KVM guest) | yes, `KVMKVMKVM` | iaiso-hw-gates (13/13, 107/107), iaiso-hw-probe, iaiso-gpu-probe, iaiso-energy-calibration, iaiso-integrations-tests (244 at commit `71d5fa6`; 269 in the release) | monotonic clock only: no perf, RAPL, GPU or energy source in the guest | 2026-12-10 |
+| battle sandbox ([evidence](../evidence/fleet/2026-12-10-battle-sandbox/)) | Intel Xeon (KVM guest) | yes, `KVMKVMKVM` | iaiso-arm-gates (13/13, 107/107), iaiso-arm-probe (recorded under the 0.3.x ids), iaiso-gpu-probe, iaiso-energy-calibration, iaiso-integrations-tests (244 at commit `71d5fa6`; 269 in the release) | monotonic clock only: no perf, RAPL, GPU or energy source in the guest | 2026-12-10 |
 
 The sandbox row proves the fleet path itself: a real agent, pairing, signing, allowlisted jobs and verification.
 It validates no hardware provider.

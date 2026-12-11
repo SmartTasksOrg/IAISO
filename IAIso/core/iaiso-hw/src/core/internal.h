@@ -17,7 +17,7 @@ int iaiso_parse_u64(const char *s, unsigned long long *v);
  * whitespace. 0 ok, -1 otherwise ("Unavailable", "-1", junk). */
 int iaiso_read_u64_fp(FILE *f, unsigned long long *v);
 /* Battle 3 (WIN-D01): portable EMI buffer parsing, unit-tested on Linux with synthetic buffers and checked against
- * the Windows SDK layout (emi.h) by compile-time asserts in hw_win.c. */
+ * the Windows SDK layout (emi.h) by compile-time asserts in os/windows/emi.c. */
 #include <stdint.h>
 #define IAISO_EMI_MAX_CHANNELS 32
 #define EMI_V2_CHANNELS_OFF 68u

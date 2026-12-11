@@ -14,7 +14,7 @@
       "registry": "pypi",
       "name": "sf-smartfabric",
       "registered": true,
-      "note": "SmartTasks' IAIso Fabric Protocol package; 0.5.1 metadata author SmartTasks <enterprise@smarttasks.cloud>, read 2026-12-07. Used by the iaiso-arm tests, the Raspberry Pi runner and the arm-port CI job (wheel SHA-256 pinned there). Maintainers: confirm the PyPI project is held by your account."
+      "note": "SmartTasks' IAIso Fabric Protocol package; 0.5.1 metadata author SmartTasks <enterprise@smarttasks.cloud>, read 2026-12-07. Used by the iaiso-hw tests (iaiso-arm before 0.4.0), the Raspberry Pi runner and the arm-port CI job (wheel SHA-256 pinned there). Maintainers: confirm the PyPI project is held by your account."
     },
     {
       "registry": "npm",

@@ -31,8 +31,8 @@ IaisoArmError = IaisoHwError   # 0.3.x name
 
 
 def _lib_candidates(platform: str | None = None) -> list[str]:
-    """Where the shared library is looked for, in order. 0.3.0 (WIN-D01): iaiso_hw.dll on Windows, from
-    IAISO_HW_LIB, next to this package, or build/windows (made by `make windows`). Never from PATH or the CWD."""
+    """Where the shared library is looked for, in order. Since 0.3.0 (WIN-D01) a DLL on Windows (iaiso_hw.dll from
+    0.4.0), from IAISO_HW_LIB (then IAISO_ARM_LIB), next to this package, or build/windows (made by `make windows`). Never from PATH or the CWD."""
     platform = platform or sys.platform
     name, build = ("iaiso_hw.dll", "windows") if platform.startswith("win") else ("libiaiso_hw.so", "host")
     here = Path(__file__).resolve().parent

@@ -1,6 +1,7 @@
 # Platforms: what IAIso runs on, how it is tested, what has been measured
 
-Checked on 2026-12-11. Every row links to its code, its tests and, where they exist, measurements from real hardware.
+Checked on 2026-12-11. The CI results are for 0.4.0; the Raspberry Pi runs used 0.1.0 and the Threadripper run 0.3.0
+(the same vectors). Every row links to its code, its tests and, where they exist, measurements from real hardware.
 A platform counts as **validated** only when a signed fleet result from a real machine exists; none does yet. The
 hardware layer is [`iaiso-hw`](iaiso-hw/) (C99; renamed from `iaiso-arm` in 0.4.0) and the Python integrations are
 [`iaiso-integrations`](iaiso-integrations/).
@@ -15,14 +16,14 @@ hardware layer is [`iaiso-hw`](iaiso-hw/) (C99; renamed from `iaiso-arm` in 0.4.
 | Windows x86_64 | `iaiso-hw/src/os/windows` | Visual Studio: 107/107; kit cross-built | yes: one manual run, Threadripper 3970X | [WINDOWS.md](iaiso-hw/docs/platforms/WINDOWS.md) |
 | NVIDIA GPUs | `iaiso-hw/src/gpu/nvidia`, `iaiso_integrations/gpu/nvidia` | stub library and simulated cards | yes: one GPU on the Threadripper, energy measured | [NVIDIA.md](iaiso-hw/docs/platforms/NVIDIA.md) |
 | AMD GPUs | `iaiso-hw/src/gpu/amd`, `iaiso_integrations/gpu/amd` | stub library | no | [AMD.md](iaiso-hw/docs/platforms/AMD.md) |
-| Containers, VMs, Kubernetes | `iaiso_integrations/containment` | fixtures, plus live reads in a KVM guest | no | [CONTAINERS.md](iaiso-integrations/docs/CONTAINERS.md) |
+| Containers, VMs, Kubernetes | `iaiso_integrations/containment` | fixtures (live reads in a KVM guest during battle 3, outside CI) | no | [CONTAINERS.md](iaiso-integrations/docs/CONTAINERS.md) |
 | Local model servers (vLLM, llama.cpp) | `iaiso_integrations/inference` | recorded metrics | no | [GPU.md](iaiso-integrations/docs/GPU.md#inference-servers) |
 
 ## Measurements from real hardware
 
 **Raspberry Pi, 2026-12-07** (native builds, Raspberry Pi OS; [evidence](iaiso-hw/evidence/silicon/2026-12-07-raspberry-pi/REPORT.md)).
 
-| Board | Core | Conformance | Engine step | Governor step (with Layer 0 read) | HS256 verify |
+| Board | Core | Conformance | Engine step | Governor step (simulated Layer 0 read) | HS256 verify |
 |---|---|---|---|---|---|
 | Pi 3 Model B+ | Cortex-A53 | 107/107 | 11.9 µs | 24.9 µs | 24.0 µs |
 | Pi 4 Model B | Cortex-A72 | 107/107 | 5.3 µs | 10.7 µs | 12.6 µs |
@@ -51,7 +52,7 @@ provider.
 | `iaiso-integrations` | 0.3.0 | source | CI jobs `iaiso-integrations (main)` and `(crewai)` |
 | Node.js, Go, Rust, Java, C#, PHP, Ruby SDKs | 0.4.x | source | CI jobs `node`, `Go SDK`, `rust`, `java`, `csharp`, `php-ruby` (all passing on PR #65) |
 | Swift SDK | 0.4.1-draft | source | CI job `swift` (non-blocking; does not build on Linux yet) |
-| Fleet lab (node agent) | 1.3.0 | SmartTasks harness | signed jobs, aliases for the 0.3.x job ids |
+| Fleet lab (node agent) | 1.3.1 | SmartTasks harness | signed jobs; the 0.3.x job ids still accepted |
 
 ## Layout of the hardware layer
 

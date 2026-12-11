@@ -17,7 +17,7 @@ shown on hardware. Experimental, `iaiso-hw 0.4.0`.
 | Job | What runs |
 |---|---|
 | `iaiso-hw (aarch64 native Arm runner)` | every gate natively on a GitHub Arm runner: 107/107 vectors, unit tests, Python binding |
-| `iaiso-hw (aarch64 under QEMU (emulated))` | the same gates under QEMU; every reading is labelled `emulated` |
+| `iaiso-hw (aarch64 under QEMU (emulated))` | an aarch64 build under QEMU: 107/107 vectors, test_core, test_hw, test_profile; every reading is labelled `emulated` (no binding, sanitizers, fuzzing, test_energy or test_amd) |
 
 ## Measured on real hardware
 
@@ -29,8 +29,8 @@ Raspberry Pi OS (Debian 13), native builds, 2026-12-07. Evidence: [`evidence/sil
 | Raspberry Pi 4 Model B | Cortex-A72 | 107/107 | arm-generic-timer, linux-perf | 5.3 µs | 10.7 µs | 12.6 µs |
 | Raspberry Pi 5 Model B | Cortex-A76 | 107/107 | arm-generic-timer, linux-perf | 2.5 µs | 5.3 µs | 6.0 µs |
 
-Step times are from `make bench` on each board (`proof/<board>/make-bench.txt`). The governor step includes the
-Layer 0 read. The PMU cycle counter was live on every board; the probe's cycle deltas are not a cross-core benchmark.
+Step times are from `make bench` on each board (`proof/<board>/make-bench.txt`). The governor step includes a Layer 0
+read from the simulated provider (`tools/bench.c`), not a PMU read. The PMU cycle counter was live on every board; the probe's cycle deltas are not a cross-core benchmark.
 
 ## Not proven yet
 

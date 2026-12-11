@@ -627,7 +627,7 @@ the original 67; that is not a failure, it is a port that has not adopted
 | C# / .NET | [`core/iaiso-csharp/`](core/iaiso-csharp/) | `IAIso.Core` *(unpublished)* | 4,467 | 1.0 | not re-run in this build | ❌ | Stable — unverified |
 | Swift | [`core/iaiso-swift/`](core/iaiso-swift/) | SwiftPM `0.4.1-draft` *(unpublished)* | 4,458 | 1.0 | never run | ❌ | Draft |
 | Ruby | [`core/iaiso-ruby/`](core/iaiso-ruby/) | gem `0.4.1` *(unpublished)* | — | 1.0 | not re-run in this build | ❌ | Unverified |
-| C99 hardware layer: Arm, x86, Windows, NVIDIA/AMD GPUs | [`core/iaiso-hw/`](core/iaiso-hw/) | `iaiso-hw 0.4.0` (was `iaiso-arm`) *(source, unpublished)* | 3,495 (non-blank lines, `src/` + `include/`) | 1.1 / 2.0 | **107/107 verified** (the 72 of spec 1.1, 13 of spec 2.0, 22 hostile) on x86_64, aarch64 QEMU, a native Arm CI runner and Raspberry Pi 3/4/5; Windows: Visual Studio CI 107/107 and a first manual run on a Threadripper 3970X (2026-12-10) with CPU (`emi`) and NVIDIA GPU (`nvml`) energy measured | ✅ | Experimental |
+| C99 hardware layer: Arm, x86, Windows, NVIDIA/AMD GPUs | [`core/iaiso-hw/`](core/iaiso-hw/) | `iaiso-hw 0.4.0` (was `iaiso-arm`) *(source, unpublished)* | 3,495 (non-blank lines, `src/` + `include/`) | 1.1 / 2.0 | **107/107 verified** (the 72 of spec 1.1, 13 of spec 2.0, 22 hostile) on x86_64, aarch64 QEMU and a native Arm CI runner (0.4.0), Raspberry Pi 3/4/5 (0.1.0); Windows: Visual Studio CI 107/107 (0.4.0) and a first manual run on a Threadripper 3970X (0.3.0, 2026-12-10) with CPU (`emi`) and NVIDIA GPU (`nvml`) energy measured | ✅ | Experimental |
 
 **How to read this table.**
 
