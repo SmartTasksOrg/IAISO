@@ -22,7 +22,7 @@ edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/SmartTasksOrg/IAISO"
 authors = ["IAIso Contributors"]
-rust-version = "1.88"  # time >= 0.3.47 (RUSTSEC-2026-0009) needs 1.88
+rust-version = "1.95"  # parking_lot 0.13 (and parking_lot_core 0.10, lock_api 0.5) need 1.95; time >= 0.3.47 needs 1.88
 
 [workspace.dependencies]
 # Standard

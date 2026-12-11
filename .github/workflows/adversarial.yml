@@ -100,6 +100,9 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo test -q -p iaiso-core --test hostile
+      # the whole workspace too: consent and identity (jsonwebtoken 12 on AWS-LC) were never built in CI before
+      - run: cargo test --workspace --locked -q
+      - run: cargo run --locked -q -p iaiso-conformance-bin -- spec
 
   php-ruby:
     runs-on: ubuntu-latest

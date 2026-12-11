@@ -54,7 +54,10 @@ iaiso-audit = { path = "../path/to/IAISO/IAIso/core/iaiso-rust/crates/audit" }
 # ... etc
 ```
 
-Requires Rust **≥ 1.88** (workspace MSRV).
+Requires Rust **≥ 1.95** (workspace MSRV; parking_lot 0.13 needs it). The consent and identity crates use
+`jsonwebtoken` 12 with the AWS-LC backend (`aws-lc-sys`), which is compiled from C: a C compiler is needed
+(Visual Studio Build Tools on Windows, gcc or clang elsewhere). NASM is not needed: the prebuilt assembly objects
+are used (`prebuilt-nasm`).
 
 The SDK takes a small set of direct dependencies: `serde`, `serde_json`,
 `serde_yaml`, `thiserror`, `parking_lot`, `chrono`, `jsonwebtoken`,
