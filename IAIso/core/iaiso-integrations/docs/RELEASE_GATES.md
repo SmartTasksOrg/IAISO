@@ -1,5 +1,14 @@
 # iaiso-integrations 0.1.0 and 0.2.0: release gates
 
+**Release decision (battle 4, round 7): ship the Pressure Gauge adapters (`gauge/`) as experimental, source only.** Gates GAUGE1-GAUGE4 below pass on public sample data, kernel ABI formats and fake device trees; none has read a real Broadcom switch, NIC, RAID controller, Emulex HBA, XPU or vCenter ([docs/GAUGE.md](GAUGE.md#not-validated)).
+
+| Gate | Command | Result |
+|---|---|---|
+| GAUGE1 adapters | `pytest tests/test_gauge_*.py` | 291 tests: SoC 44, switch 42, I/O 46, XPU and vSphere 17, fleet and PSI 129 (100 of them random tighten-only pairs), live check 3, hostile input 10 (300 seeds over 15 entry points: parsers raise only ValueError, readers never raise); fail-before files in the battle proof of work |
+| GAUGE2 one gauge for every family | `test_every_adapter_family_on_one_gauge` | Pi, switch, GPU and vSphere nodes evaluated and rolled up; no invalid signals |
+| GAUGE3 trust | TI-29..TI-34 | see THREAT_MODEL.md |
+| GAUGE4 live check | `tools/gauge_live_check.py` on the build machine | 21 measured signals (PSI, netdev); on the operator's Pi boards: pending |
+
 **Release decision (battle 3, round 7): ship 0.2.0 as experimental, source only; the GPU1, INF1 and K8S1 gates below were added for it, and an independent verifier's 7 integrations findings were fixed with tests (`test_r7_verifier_b3.py`).**
 
 **Release decision (battle 2, round 7): ship 0.1.0 as experimental, source only.** Every gate below passes on

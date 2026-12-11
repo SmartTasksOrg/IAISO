@@ -112,6 +112,28 @@ def test_fingerprint_flag_alone_fails_fab_i006(tmp_path):
     assert i006 and i006[0].get("result", i006[0].get("status", "")).lower() == "fail", i006
 
 
+def test_gauge_posture_rides_in_the_fingerprint_without_attestation(tmp_path):
+    """B4-X-D05: the gauge summary is descriptive; it validates and never raises hardware_attested."""
+    gauge = {"gauge": 0.92, "band": "high", "provenance": "measured", "dominant": "soc.undervoltage",
+             "contributions": {}, "stale": [], "invalid": [], "missing": [], "resets": [], "flags": [], "observed": []}
+    fp = fabric.fingerprint(governor=_measured(), node_id="01J9ZARM00000000000000000A",
+                            address="iaiso://arm-node-1@eu.fr.az1/l3:cpu/text.generate", gauge=gauge)
+    assert fp["iaiso"]["gauge"] == {"spec": "IPG/1.0", "value": 0.92, "band": "high", "provenance": "measured",
+                                    "dominant": "soc.undervoltage"}
+    assert fp["iaiso"]["layer0_caps"]["hardware_attested"] is False and fp["identity"]["attestation"] == "none"
+    p = tmp_path / "fp.json"
+    p.write_text(json.dumps(fp))
+    assert subprocess.run([sys.executable, "-m", "sf_smartfabric", "validate", str(p)], capture_output=True).returncode == 0
+
+
+@pytest.mark.parametrize("bad", [{"gauge": 1.5, "band": "high", "provenance": None, "dominant": None},
+                                 {"gauge": 0.1, "band": "red", "provenance": None, "dominant": None},
+                                 {"gauge": 0.1, "band": "nominal", "provenance": "guessed", "dominant": None}])
+def test_gauge_posture_refuses_non_results(bad):
+    with pytest.raises(ValueError):
+        fabric.gauge_posture(bad)
+
+
 def test_bound_token_sets_attested_only_for_measured():
     m, nonce = _measured(), b"n" * 32
     ch = fabric.challenge(m.canonical_config(), nonce)

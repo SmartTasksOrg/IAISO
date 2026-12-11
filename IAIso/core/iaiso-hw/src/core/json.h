@@ -29,6 +29,7 @@ int json_equal(const jv *a, const jv *b, double tol); /* structural equality, nu
 /* Writer: appends to buf[cap] at *pos; returns 0, or -1 when out of space (buf stays NUL-terminated). */
 int jw_raw(char *buf, size_t cap, size_t *pos, const char *s);
 int jw_str(char *buf, size_t cap, size_t *pos, const char *s);
+int jw_strn(char *buf, size_t cap, size_t *pos, const char *s, size_t n); /* by length: keeps embedded NULs */
 int jw_num(char *buf, size_t cap, size_t *pos, double v);
 int jw_u64(char *buf, size_t cap, size_t *pos, unsigned long long v);
 int jw_value(char *buf, size_t cap, size_t *pos, const jv *v); /* re-serialise a parsed value */

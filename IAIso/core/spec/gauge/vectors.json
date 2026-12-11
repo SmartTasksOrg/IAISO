@@ -1,0 +1,2655 @@
+{
+ "spec": "gauge",
+ "version": "1.0",
+ "tolerance": 1e-09,
+ "about": "IAIso Pressure Gauge 1.0 conformance vectors (spec/gauge/README.md). Expected values computed by hand formulas in battle/b4/make_gauge_vectors.py, not by an implementation.",
+ "vectors": [
+  {
+   "name": "occupancy_midpoint",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 0.5,
+    "band": "elevated",
+    "dominant": "q",
+    "provenance": "measured",
+    "contributions": {
+     "q": 0.5
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "occupancy_below_low_is_zero",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 300,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 0.0,
+    "band": "nominal",
+    "dominant": null,
+    "provenance": "measured",
+    "contributions": {
+     "q": 0.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "occupancy_above_high_clamps_to_one",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 950,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "q",
+    "provenance": "measured",
+    "contributions": {
+     "q": 1.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "occupancy_over_capacity_flagged",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1500,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "q",
+    "provenance": "measured",
+    "contributions": {
+     "q": 1.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [
+     "q:over_capacity"
+    ],
+    "observed": []
+   }
+  },
+  {
+   "name": "occupancy_custom_low_high",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "pg",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 30,
+     "capacity": 100,
+     "low": 0.2,
+     "high": 0.6
+    }
+   ],
+   "expect": {
+    "gauge": 0.25,
+    "band": "nominal",
+    "dominant": "pg",
+    "provenance": "measured",
+    "contributions": {
+     "pg": 0.25
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "occupancy_weight_scales_contribution",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000,
+     "weight": 0.4
+    }
+   ],
+   "expect": {
+    "gauge": 0.2,
+    "band": "nominal",
+    "dominant": "q",
+    "provenance": "measured",
+    "contributions": {
+     "q": 0.2
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "occupancy_persistent_watermark_flagged",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "wm",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 800,
+     "capacity": 1000,
+     "read_semantics": "persistent_watermark"
+    }
+   ],
+   "expect": {
+    "gauge": 0.75,
+    "band": "elevated",
+    "dominant": "wm",
+    "provenance": "measured",
+    "contributions": {
+     "wm": 0.75
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [
+     "wm:persistent_watermark"
+    ],
+    "observed": []
+   }
+  },
+  {
+   "name": "occupancy_periodic_watermark_no_flag",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "wm",
+     "class": "occupancy",
+     "provenance": "replayed",
+     "ts": 99.0,
+     "value": 800,
+     "capacity": 1000,
+     "read_semantics": "periodic_watermark"
+    }
+   ],
+   "expect": {
+    "gauge": 0.75,
+    "band": "elevated",
+    "dominant": "wm",
+    "provenance": "replayed",
+    "contributions": {
+     "wm": 0.75
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_basic",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "drops",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 90.0,
+     "prev_count": 100,
+     "count": 1100,
+     "scale": 100
+    }
+   ],
+   "expect": {
+    "gauge": 0.6321205588285577,
+    "band": "elevated",
+    "dominant": "drops",
+    "provenance": "measured",
+    "contributions": {
+     "drops": 0.6321205588285577
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_flat_counter_is_zero",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "drops",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 90.0,
+     "prev_count": 500,
+     "count": 500,
+     "scale": 100
+    }
+   ],
+   "expect": {
+    "gauge": 0.0,
+    "band": "nominal",
+    "dominant": null,
+    "provenance": "measured",
+    "contributions": {
+     "drops": 0.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_wraps_narrow_counter",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "aer",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 99.0,
+     "prev_count": 4294967290,
+     "count": 5,
+     "scale": 10,
+     "width": 32
+    }
+   ],
+   "expect": {
+    "gauge": 0.6671289163019205,
+    "band": "elevated",
+    "dominant": "aer",
+    "provenance": "measured",
+    "contributions": {
+     "aer": 0.6671289163019205
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_64bit_backwards_is_reset",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "pfc",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 99.0,
+     "prev_count": 1000,
+     "count": 10,
+     "scale": 10
+    }
+   ],
+   "expect": {
+    "gauge": 0.0,
+    "band": "nominal",
+    "dominant": null,
+    "provenance": "measured",
+    "contributions": {
+     "pfc": 0.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [
+     "pfc"
+    ],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_64bit_string_counters",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "bytes",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 98.0,
+     "prev_count": "18446744073709551000",
+     "count": "18446744073709551610",
+     "scale": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 0.2628766256083722,
+    "band": "nominal",
+    "dominant": "bytes",
+    "provenance": "measured",
+    "contributions": {
+     "bytes": 0.2628766256083722
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_zero_interval_invalid",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "drops",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 100.0,
+     "prev_count": 1,
+     "count": 2,
+     "scale": 10
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "drops",
+    "provenance": null,
+    "contributions": {
+     "drops": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "drops",
+      "reason": "bad_interval"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_count_exceeds_width",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "c8",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 99.0,
+     "prev_count": 1,
+     "count": 300,
+     "scale": 10,
+     "width": 8
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "c8",
+    "provenance": null,
+    "contributions": {
+     "c8": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "c8",
+      "reason": "bad_count"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_bad_scale",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "d",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 99.0,
+     "prev_count": 1,
+     "count": 2,
+     "scale": 0
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "d",
+    "provenance": null,
+    "contributions": {
+     "d": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "d",
+      "reason": "bad_scale"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_negative_count",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "d",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 99.0,
+     "prev_count": -1,
+     "count": 2,
+     "scale": 1
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "d",
+    "provenance": null,
+    "contributions": {
+     "d": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "d",
+      "reason": "bad_count"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_bad_width",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "d",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 99.0,
+     "prev_count": 1,
+     "count": 2,
+     "scale": 1,
+     "width": 65
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "d",
+    "provenance": null,
+    "contributions": {
+     "d": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "d",
+      "reason": "bad_width"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "state_default_degraded",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "vd0",
+     "class": "state",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": "degraded"
+    }
+   ],
+   "expect": {
+    "gauge": 0.5,
+    "band": "elevated",
+    "dominant": "vd0",
+    "provenance": "measured",
+    "contributions": {
+     "vd0": 0.5
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "state_default_failed",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "fw",
+     "class": "state",
+     "provenance": "simulated",
+     "ts": 99.0,
+     "value": "failed"
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "fw",
+    "provenance": "simulated",
+    "contributions": {
+     "fw": 1.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "state_custom_table",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "throttle",
+     "class": "state",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": "capped",
+     "states": {
+      "ok": 0,
+      "capped": 0.7,
+      "throttled": 0.9
+     }
+    }
+   ],
+   "expect": {
+    "gauge": 0.7,
+    "band": "elevated",
+    "dominant": "throttle",
+    "provenance": "measured",
+    "contributions": {
+     "throttle": 0.7
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "state_unknown_value_fails_closed",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "vd0",
+     "class": "state",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": "rebuilding"
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "vd0",
+    "provenance": null,
+    "contributions": {
+     "vd0": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "vd0",
+      "reason": "unknown_state"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "state_bad_table",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "state",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": "ok",
+     "states": {
+      "ok": 2
+     }
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "bad_states"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "metadata_and_work_never_contribute",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "soc_temp",
+     "class": "metadata",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 71.5
+    },
+    {
+     "id": "cycles",
+     "class": "work",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 123456
+    }
+   ],
+   "expect": {
+    "gauge": 0.0,
+    "band": "nominal",
+    "dominant": null,
+    "provenance": null,
+    "contributions": {},
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": [
+     "cycles",
+     "soc_temp"
+    ]
+   }
+  },
+  {
+   "name": "metadata_with_bad_fields_is_still_observed",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "m",
+     "class": "metadata",
+     "provenance": "nonsense",
+     "ts": "x"
+    }
+   ],
+   "expect": {
+    "gauge": 0.0,
+    "band": "nominal",
+    "dominant": null,
+    "provenance": null,
+    "contributions": {},
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": [
+     "m"
+    ]
+   }
+  },
+  {
+   "name": "stale_fails_closed_with_weight",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 80.0,
+     "value": 100,
+     "capacity": 1000,
+     "weight": 0.6
+    },
+    {
+     "id": "r",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 0.6,
+    "band": "elevated",
+    "dominant": "q",
+    "provenance": "measured",
+    "contributions": {
+     "q": 0.6,
+     "r": 0.5
+    },
+    "stale": [
+     "q"
+    ],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "stale_excluded_by_policy",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0,
+    "fail_policy": "exclude"
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 80.0,
+     "value": 100,
+     "capacity": 1000
+    },
+    {
+     "id": "r",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 0.5,
+    "band": "elevated",
+    "dominant": "r",
+    "provenance": "measured",
+    "contributions": {
+     "r": 0.5
+    },
+    "stale": [
+     "q"
+    ],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "per_signal_max_age",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 95.0,
+     "value": 700,
+     "capacity": 1000,
+     "max_age": 2
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "q",
+    "provenance": "measured",
+    "contributions": {
+     "q": 1.0
+    },
+    "stale": [
+     "q"
+    ],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "stale_signal_counts_for_provenance",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "emulated",
+     "ts": 50.0,
+     "value": 700,
+     "capacity": 1000
+    },
+    {
+     "id": "r",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "q",
+    "provenance": "emulated",
+    "contributions": {
+     "q": 1.0,
+     "r": 0.5
+    },
+    "stale": [
+     "q"
+    ],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "missing_required_fails_closed",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0,
+    "required": [
+     "pfc"
+    ]
+   },
+   "signals": [
+    {
+     "id": "r",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "pfc",
+    "provenance": "measured",
+    "contributions": {
+     "pfc": 1.0,
+     "r": 0.5
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [
+     "pfc"
+    ],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "missing_required_excluded",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0,
+    "required": [
+     "pfc"
+    ],
+    "fail_policy": "exclude"
+   },
+   "signals": [
+    {
+     "id": "r",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 0.5,
+    "band": "elevated",
+    "dominant": "r",
+    "provenance": "measured",
+    "contributions": {
+     "r": 0.5
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [
+     "pfc"
+    ],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "required_satisfied_by_metadata",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0,
+    "required": [
+     "t"
+    ]
+   },
+   "signals": [
+    {
+     "id": "t",
+     "class": "metadata",
+     "ts": 99.0
+    }
+   ],
+   "expect": {
+    "gauge": 0.0,
+    "band": "nominal",
+    "dominant": null,
+    "provenance": null,
+    "contributions": {},
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": [
+     "t"
+    ]
+   }
+  },
+  {
+   "name": "invalid_excluded_but_listed",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0,
+    "fail_policy": "exclude"
+   },
+   "signals": [
+    {
+     "id": "bad",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 0
+    },
+    {
+     "id": "r",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 0.5,
+    "band": "elevated",
+    "dominant": "r",
+    "provenance": "measured",
+    "contributions": {
+     "r": 0.5
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "bad",
+      "reason": "bad_capacity"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "duplicate_ids_fail_closed_once",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "a",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 100,
+     "capacity": 1000
+    },
+    {
+     "id": "a",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 200,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "a",
+    "provenance": null,
+    "contributions": {
+     "a": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "a",
+      "reason": "duplicate_id"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "missing_id_named_by_index",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "#0",
+    "provenance": null,
+    "contributions": {
+     "#0": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "#0",
+      "reason": "missing_id"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "invalid_bad_class",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "pressure",
+     "provenance": "measured",
+     "ts": 99.0
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "bad_class"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "invalid_bad_provenance",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "occupancy",
+     "provenance": "guessed",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "bad_provenance"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "invalid_bad_ts",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": "yesterday",
+     "value": 1,
+     "capacity": 2
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "bad_ts"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "invalid_bad_weight",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "weight": 1.5
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "bad_weight"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "invalid_bad_max_age",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "max_age": 0
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "bad_max_age"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "invalid_bad_value",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": -5,
+     "capacity": 2
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "bad_value"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "invalid_bad_thresholds",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "low": 0.9,
+     "high": 0.5
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "bad_thresholds"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "invalid_future_timestamp_keeps_valid_weight",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 105.0,
+     "value": 1,
+     "capacity": 2,
+     "weight": 0.3
+    }
+   ],
+   "expect": {
+    "gauge": 0.3,
+    "band": "nominal",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 0.3
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "future_timestamp"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "id_with_nul_is_missing_id",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "a\u0000b",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "#0",
+    "provenance": null,
+    "contributions": {
+     "#0": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "#0",
+      "reason": "missing_id"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "id_starting_with_hash_is_reserved",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "#0",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    },
+    {
+     "class": "state",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": "ok"
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "#0",
+    "provenance": null,
+    "contributions": {
+     "#0": 1.0,
+     "#1": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "#0",
+      "reason": "missing_id"
+     },
+     {
+      "id": "#1",
+      "reason": "missing_id"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "id_length_counts_code_points",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 0.5,
+    "band": "elevated",
+    "dominant": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+    "provenance": "measured",
+    "contributions": {
+     "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9": 0.5
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "id_of_129_code_points_is_missing_id",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "#0",
+    "provenance": null,
+    "contributions": {
+     "#0": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "#0",
+      "reason": "missing_id"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "long_multibyte_id_flags_kept_whole",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1500,
+     "capacity": 1000,
+     "read_semantics": "persistent_watermark"
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d",
+    "provenance": "measured",
+    "contributions": {
+     "\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d": 1.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [
+     "\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d:over_capacity",
+     "\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d:persistent_watermark"
+    ],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_json_integer_at_2_53_is_bad_count",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "c",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 99.0,
+     "prev_count": 1,
+     "count": 9007199254740992,
+     "scale": 1.0
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "c",
+    "provenance": null,
+    "contributions": {
+     "c": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "c",
+      "reason": "bad_count"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_json_integer_2_53_minus_1_is_valid",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "c",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 99.0,
+     "prev_count": 9007199254740990,
+     "count": 9007199254740991,
+     "scale": 1.0
+    }
+   ],
+   "expect": {
+    "gauge": 0.6321205588285577,
+    "band": "elevated",
+    "dominant": "c",
+    "provenance": "measured",
+    "contributions": {
+     "c": 0.6321205588285577
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_integral_float_counter",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "c",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 90.0,
+     "prev_count": 5.0,
+     "count": 15.0,
+     "scale": 1.0
+    }
+   ],
+   "expect": {
+    "gauge": 0.6321205588285577,
+    "band": "elevated",
+    "dominant": "c",
+    "provenance": "measured",
+    "contributions": {
+     "c": 0.6321205588285577
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "occupancy_compares_in_binary64",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "b",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 9007199254740993,
+     "capacity": 9007199254740992
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "b",
+    "provenance": "measured",
+    "contributions": {
+     "b": 1.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "invalid_bad_read_semantics",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "read_semantics": "sometimes"
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "bad_read_semantics"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "early_failure_keeps_valid_weight",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "weight": 0.3
+    },
+    {
+     "id": "k",
+     "class": "pressure",
+     "provenance": "measured",
+     "ts": 99.0,
+     "weight": 0.2
+    }
+   ],
+   "expect": {
+    "gauge": 0.3,
+    "band": "nominal",
+    "dominant": "#0",
+    "provenance": null,
+    "contributions": {
+     "#0": 0.3,
+     "k": 0.2
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "#0",
+      "reason": "missing_id"
+     },
+     {
+      "id": "k",
+      "reason": "bad_class"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "duplicate_ignores_weights",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "d",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "weight": 0.1
+    },
+    {
+     "id": "d",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "weight": 0.1
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "d",
+    "provenance": null,
+    "contributions": {
+     "d": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "d",
+      "reason": "duplicate_id"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "future_within_skew_is_valid",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 100.5,
+     "value": 700,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 0.5,
+    "band": "elevated",
+    "dominant": "q",
+    "provenance": "measured",
+    "contributions": {
+     "q": 0.5
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "gauge_is_max_not_mean",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "a",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 100,
+     "capacity": 1000
+    },
+    {
+     "id": "b",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 100,
+     "capacity": 1000
+    },
+    {
+     "id": "c",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 900,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "c",
+    "provenance": "measured",
+    "contributions": {
+     "a": 0.0,
+     "b": 0.0,
+     "c": 1.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "dominant_tie_goes_to_smallest_id",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "b",
+     "class": "state",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": "failed"
+    },
+    {
+     "id": "a",
+     "class": "state",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": "failed"
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "a",
+    "provenance": "measured",
+    "contributions": {
+     "a": 1.0,
+     "b": 1.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "provenance_least_trusted_wins",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "a",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 700,
+     "capacity": 1000
+    },
+    {
+     "id": "b",
+     "class": "occupancy",
+     "provenance": "replayed",
+     "ts": 99.0,
+     "value": 300,
+     "capacity": 1000
+    },
+    {
+     "id": "c",
+     "class": "state",
+     "provenance": "simulated",
+     "ts": 99.0,
+     "value": "ok"
+    }
+   ],
+   "expect": {
+    "gauge": 0.5,
+    "band": "elevated",
+    "dominant": "a",
+    "provenance": "replayed",
+    "contributions": {
+     "a": 0.5,
+     "b": 0.0,
+     "c": 0.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "emulated_is_least_trusted",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "a",
+     "class": "state",
+     "provenance": "emulated",
+     "ts": 99.0,
+     "value": "ok"
+    },
+    {
+     "id": "b",
+     "class": "state",
+     "provenance": "replayed",
+     "ts": 99.0,
+     "value": "ok"
+    }
+   ],
+   "expect": {
+    "gauge": 0.0,
+    "band": "nominal",
+    "dominant": null,
+    "provenance": "emulated",
+    "contributions": {
+     "a": 0.0,
+     "b": 0.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "custom_bands_boundary_is_inclusive",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0,
+    "elevated_threshold": 0.3,
+    "escalation_threshold": 0.6
+   },
+   "signals": [
+    {
+     "id": "q",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 740,
+     "capacity": 1000
+    }
+   ],
+   "expect": {
+    "gauge": 0.6,
+    "band": "high",
+    "dominant": "q",
+    "provenance": "measured",
+    "contributions": {
+     "q": 0.6
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "empty_reading",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [],
+   "expect": {
+    "gauge": 0.0,
+    "band": "nominal",
+    "dominant": null,
+    "provenance": null,
+    "contributions": {},
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "config_error_thresholds_reversed",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "elevated_threshold": 0.9,
+    "escalation_threshold": 0.5
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_bad_fail_policy",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "fail_policy": "ignore"
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_zero_max_age",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "max_age": 0
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_missing_now",
+   "kind": "config_error",
+   "config": {},
+   "signals": []
+  },
+  {
+   "name": "config_error_negative_future_skew",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "future_skew": -1
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_escalation_above_one",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "escalation_threshold": 1.5
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_required_id_with_nul",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "required": [
+     "a\u0000b"
+    ]
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_required_id_reserved_hash",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "required": [
+     "#0"
+    ]
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_required_id_empty",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "required": [
+     ""
+    ]
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_required_not_a_list",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "required": "soc.undervoltage"
+   },
+   "signals": []
+  },
+  {
+   "name": "aggregate_single",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 0.4,
+     "provenance": "measured"
+    }
+   ],
+   "expect": {
+    "n": 1,
+    "max": 0.4,
+    "mean": 0.4,
+    "p95": 0.4,
+    "count_at_or_above": 0,
+    "provenance": "measured"
+   }
+  },
+  {
+   "name": "aggregate_twenty_nodes_nearest_rank",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 0.95,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.9,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.85,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.8,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.75,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.7,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.65,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.6,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.55,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.5,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.45,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.4,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.35,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.3,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.25,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.2,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.15,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.1,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.05,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.0,
+     "provenance": "measured"
+    }
+   ],
+   "expect": {
+    "n": 20,
+    "max": 0.95,
+    "mean": 0.475,
+    "p95": 0.9,
+    "count_at_or_above": 3,
+    "provenance": "measured"
+   }
+  },
+  {
+   "name": "aggregate_threshold_tolerance",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 0.849999999999,
+     "provenance": "measured"
+    },
+    {
+     "gauge": 0.849999,
+     "provenance": "measured"
+    }
+   ],
+   "expect": {
+    "n": 2,
+    "max": 0.849999999999,
+    "mean": 0.8499994999995,
+    "p95": 0.849999999999,
+    "count_at_or_above": 1,
+    "provenance": "measured"
+   }
+  },
+  {
+   "name": "aggregate_provenance_ignores_null",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 0.9,
+     "provenance": null
+    },
+    {
+     "gauge": 0.2,
+     "provenance": "simulated"
+    },
+    {
+     "gauge": 0.1,
+     "provenance": "measured"
+    }
+   ],
+   "expect": {
+    "n": 3,
+    "max": 0.9,
+    "mean": 0.4,
+    "p95": 0.9,
+    "count_at_or_above": 1,
+    "provenance": "simulated"
+   }
+  },
+  {
+   "name": "aggregate_all_null_provenance",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 0.0,
+     "provenance": null
+    }
+   ],
+   "expect": {
+    "n": 1,
+    "max": 0.0,
+    "mean": 0.0,
+    "p95": 0.0,
+    "count_at_or_above": 0,
+    "provenance": null
+   }
+  },
+  {
+   "name": "aggregate_custom_threshold",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 0.5,
+     "provenance": "replayed"
+    },
+    {
+     "gauge": 0.7,
+     "provenance": "measured"
+    }
+   ],
+   "expect": {
+    "n": 2,
+    "max": 0.7,
+    "mean": 0.6,
+    "p95": 0.7,
+    "count_at_or_above": 2,
+    "provenance": "replayed"
+   },
+   "threshold": 0.5
+  },
+  {
+   "name": "aggregate_empty_is_error",
+   "kind": "aggregate",
+   "readings": [],
+   "expect_error": true
+  },
+  {
+   "name": "aggregate_threshold_out_of_range_is_error",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 0.5,
+     "provenance": null
+    }
+   ],
+   "threshold": 1.5,
+   "expect_error": true
+  },
+  {
+   "name": "aggregate_threshold_bool_is_error",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 0.5,
+     "provenance": null
+    }
+   ],
+   "threshold": true,
+   "expect_error": true
+  },
+  {
+   "name": "aggregate_reading_not_object_is_error",
+   "kind": "aggregate",
+   "readings": [
+    0.5
+   ],
+   "expect_error": true
+  },
+  {
+   "name": "aggregate_gauge_out_of_range_is_error",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 1.2,
+     "provenance": null
+    }
+   ],
+   "expect_error": true
+  }
+ ]
+}

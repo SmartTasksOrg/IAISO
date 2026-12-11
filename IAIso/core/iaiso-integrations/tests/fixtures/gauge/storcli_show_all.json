@@ -1,0 +1,73 @@
+{
+ "Controllers": [
+  {
+   "Command Status": {
+    "CLI Version": "007.1616.0000.0000 Dec 24, 2020",
+    "Controller": 0,
+    "Description": "None",
+    "Operating system": "Linux 5.10.0-23-amd64",
+    "Status": "Success"
+   },
+   "Response Data": {
+    "Basics": {
+     "Controller": 0,
+     "Current Controller Date/Time": "05/19/2023, 19:18:24",
+     "Current System Date/time": "05/19/2023, 21:18:13",
+     "Mfg Date": "00/00/00",
+     "Model": "PRAID EP420i",
+     "PCI Address": "00:02:00:00",
+     "Revision No": "        ",
+     "Rework Date": "00/00/00",
+     "SAS Address": "500300570256f130",
+     "Serial Number": "0000000061913681"
+    },
+    "Cachevault_Info": [
+     {
+      "MfgDate": "2019/07/06",
+      "Mode": "-",
+      "Model": "CVPM02",
+      "State": "Optimal",
+      "Temp": "18C"
+     }
+    ],
+    "Status": {
+     "A rollback operation is in progress": "No",
+     "Any Offline VD Cache Preserved": "No",
+     "At least one PFK exists in NVRAM": "Yes",
+     "BBU Status": 0,
+     "Bios was not detected during boot": "No",
+     "Controller Status": "Optimal",
+     "Controller has booted into certificate provision mode": "No",
+     "Controller has booted into safe mode": "No",
+     "Controller must be rebooted to complete security operation": "No",
+     "Controller shutdown required": "No",
+     "ECC Bucket Count": 0,
+     "Failed to get lock key on bootup": "No",
+     "Lock Key Assigned": "No",
+     "Lock key has not been backed up": "No",
+     "Memory Correctable Errors": 0,
+     "Memory Uncorrectable Errors": 0,
+     "PD Firmware Download in progress": "No",
+     "SSC Policy is WB": "No",
+     "Support PD Firmware Download": "Yes"
+    },
+    "VD LIST": [
+     {
+      "Access": "RW",
+      "Cac": "-",
+      "Cache": "RWBD",
+      "Consist": "Yes",
+      "DG/VD": "0/0",
+      "Name": "",
+      "Size": "1.745 TB",
+      "State": "Optl",
+      "TYPE": "RAID6",
+      "sCC": "OFF"
+     }
+    ]
+   }
+  }
+ ],
+ "_license": "Apache-2.0 (node-exporter-textfile-collector-scripts LICENSE); unmodified values, subset of keys",
+ "_source": "prometheus-community/node-exporter-textfile-collector-scripts 95b5c96b27d2b172e4b4e8377e9f7a5eee7150ed mock/fixtures/storcli_-cALL_show_all.json, reduced (Basics, Status, VD LIST, Cachevault_Info)"
+}
