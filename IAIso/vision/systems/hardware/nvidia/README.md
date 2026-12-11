@@ -1,9 +1,9 @@
 # IAIso v5.0 + Nvidia Integration
 
 > **Vision document.** This page describes intended NVIDIA integration; its code samples are illustrative and not
-> part of any package. What is implemented and tested today: [`core/iaiso-arm`](../../../../core/iaiso-arm/) Layer 0
+> part of any package. What is implemented and tested today: [`core/iaiso-hw`](../../../../core/iaiso-hw/) Layer 0
 > (NVML energy, System32/root-owned trust) and [`core/iaiso-integrations`](../../../../core/iaiso-integrations/) (GPU telemetry, attribution, power cap with consent, vLLM/llama.cpp, DCGM per pod). Per-machine status:
-> [`HARDWARE_MATRIX.md`](../../../../core/iaiso-arm/docs/HARDWARE_MATRIX.md). (Battle 3, B3-DOC-D01.)
+> [`HARDWARE_MATRIX.md`](../../../../core/iaiso-hw/docs/HARDWARE_MATRIX.md). Code, tests and measurements for this platform: [NVIDIA.md](../../../../core/iaiso-hw/docs/platforms/NVIDIA.md). (Battle 3, B3-DOC-D01.)
 
 
 **System Type**: hardware

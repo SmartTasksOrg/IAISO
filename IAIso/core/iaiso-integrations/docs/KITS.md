@@ -22,7 +22,7 @@ python -m pip install -c IAIso/core/iaiso-integrations/constraints/tested.txt ".
 
 ## 1. x86 Linux box (perf and RAPL energy)
 
-Follow `IAIso/core/iaiso-arm/docs/HARDWARE_KITS.md` section 1 (`tools/ci_run.sh host out-x86/` and the probe). RAPL
+Follow `IAIso/core/iaiso-hw/docs/HARDWARE_KITS.md` section 1 (`tools/ci_run.sh host out-x86/` and the probe). RAPL
 needs root or the opt-in udev group rule described there, with its side-channel trade-off. **Pass:** the probe shows
 `"provider":"rapl","kind":"measured"` and every gate in `results.json` is `ok`. **Send:** the bundled `out-x86`.
 

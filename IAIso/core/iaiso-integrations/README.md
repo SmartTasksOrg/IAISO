@@ -1,7 +1,8 @@
-# iaiso-integrations (experimental, 0.2.0)
+# iaiso-integrations (experimental, 0.3.0)
 
-IAIso governance for the places AI agents act: **OT/SCADA control systems**, **CNC machine tools**, and **AI agent
-frameworks**. One action governor decides every governed action the same way, whether it is a setpoint write, an
+IAIso governance for the places AI agents act: **OT/SCADA control systems**, **CNC machine tools** and **AI agent
+frameworks**, and for the hardware they run on: **NVIDIA and AMD GPUs**, **local model servers** (vLLM, llama.cpp)
+and **containers, VMs and Kubernetes** (status per platform: [../PLATFORMS.md](../PLATFORMS.md)). One action governor decides every governed action the same way, whether it is a setpoint write, an
 NC program upload or a tool call:
 
 | Decision | When |
@@ -39,7 +40,7 @@ to install exactly what the test suite ran against. CrewAI needs its own environ
 | `iaiso_integrations.ot` | `ConduitGateway`: the AI zone's only write path into a control zone; OPC UA and Modbus adapters; one-way publisher; simulated plant; lab demo | [docs/OT.md](docs/OT.md) |
 | `iaiso_integrations.cnc` | MTConnect and umati readers; governed NC program upload (ISO G-code and HEIDENHAIN Klartext checks, hash-bound consent and approvals, DNC share and OPC UA FileSystem transports); HEIDENHAIN mapping template (unverified) | [docs/CNC.md](docs/CNC.md) |
 | `iaiso_integrations.agents` | `ToolGate` and adapters: MCP governing gateway, LangGraph, CrewAI, AutoGen, AG2, OpenAI Agents SDK, Claude Agent SDK hooks, SmartGate / SmartFabric / SmartAgency | [docs/AGENTS.md](docs/AGENTS.md) |
-| `iaiso_integrations.gpu` | NVIDIA GPUs through NVML (ctypes, loaded at run time): labelled telemetry, energy from the counter or estimated from power (GTX 1080 Ti), per-process energy attribution, thermal/power and energy-budget checks, a consent-gated power-limit actuator (off by default); `iaiso-gpu probe` | [docs/GPU.md](docs/GPU.md) |
+| `iaiso_integrations.gpu` | by vendor since 0.3.0: `gpu.nvidia` (NVML, ctypes, loaded at run time) and `gpu.amd` (AMD SMI); labelled telemetry, energy from the counter or estimated from power (GTX 1080 Ti), per-process energy attribution, thermal/power and energy-budget checks, a consent-gated power-limit actuator (off by default); `iaiso-gpu probe` | [docs/GPU.md](docs/GPU.md) |
 | `iaiso_integrations.inference` | vLLM and llama.cpp `/metrics` as signals: queue and KV-cache backpressure, token deltas, stale metrics lock (LAN-only fetch, no redirects) | [docs/GPU.md](docs/GPU.md#inference-servers) |
 | `iaiso_integrations.containment` | containers, VMs, Kubernetes: cgroup v2 limits and throttling, DRM fdinfo per-process GPU engine time, Windows Job Object accounting, platform facts (container/VM/WSL), dcgm-exporter per-pod GPU energy, GPU allocations per pod; read-only | [docs/CONTAINERS.md](docs/CONTAINERS.md) |
 | `iaiso_integrations.kits` | read-only kits for your own equipment (`ot_kit`, `cnc_kit`) and `bundle` (packages a results folder: redacts hosts, IPs, users; refuses keys) | [docs/KITS.md](docs/KITS.md) |
@@ -63,6 +64,10 @@ CI runs both (`.github/workflows/ci.yml`, job `integrations`) with the pinned ve
 
 ## Status
 
-Experimental 0.2.0 (0.1.0 in battle 2; GPU, inference and containment added in battle 3); release decision, gates and not-proven list in [docs/RELEASE_GATES.md](docs/RELEASE_GATES.md). Tested here against simulators only (OPC UA via asyncua, Modbus via pymodbus, both on localhost).
+Experimental 0.3.0 (0.1.0 in battle 2; GPU, inference and containment added in battle 3 as 0.2.0; GPU code by vendor
+in 0.3.0); release decision, gates and not-proven list in [docs/RELEASE_GATES.md](docs/RELEASE_GATES.md). OT and CNC are
+tested against simulators only (OPC UA via asyncua, Modbus via pymodbus, both on localhost). GPU energy has been read
+on one real NVIDIA GPU, through the C hardware layer (see [../PLATFORMS.md](../PLATFORMS.md)); the Python GPU, inference
+and containment code is tested against stubs, simulated cards, recorded metrics and fixtures.
 Not proven: any real PLC or RTU, DNP3, IEC 61850, OPC UA security modes against a real server, any real CNC control
 (HEIDENHAIN mapping unverified, Klartext subset unconfirmed), the draft compliance profiles (no assessor has reviewed them).
