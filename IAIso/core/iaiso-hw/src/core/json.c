@@ -2,7 +2,9 @@
  *
  * Used for conformance vectors, consent token payloads and policy documents. Never used on the engine hot
  * path. Every read is bounds-checked against the input length; nesting is limited to 64 levels; strings are
- * decoded including \uXXXX escapes and surrogate pairs (invalid surrogates are rejected).
+ * decoded including \uXXXX escapes and surrogate pairs (invalid surrogates are rejected). Raw bytes in strings must
+ * be well-formed UTF-8 (RFC 8259 §8.1): no stray continuation bytes, overlong forms, encoded surrogates or code
+ * points above U+10FFFF (battle 4 recheck F1: an id of 1001 bytes counted as 1 code point and was cut in flags).
  */
 #include "json.h"
 
@@ -69,6 +71,20 @@ static int put_utf8(char *o, size_t *k, unsigned cp) {
            o[(*k)++] = (char)(0x80 | ((cp >> 6) & 0x3F)); o[(*k)++] = (char)(0x80 | (cp & 0x3F)); }
     return 0;
 }
+/* Length of the well-formed UTF-8 sequence starting at p (lead byte >= 0x80), or 0 (RFC 3629 table 3-7). */
+static size_t utf8_seq(const unsigned char *p, const unsigned char *end) {
+    unsigned c = p[0];
+    size_t n; unsigned lo = 0x80, hi = 0xBF;
+    if (c >= 0xC2 && c <= 0xDF) n = 2;
+    else if (c >= 0xE0 && c <= 0xEF) { n = 3; if (c == 0xE0) lo = 0xA0; if (c == 0xED) hi = 0x9F; }
+    else if (c >= 0xF0 && c <= 0xF4) { n = 4; if (c == 0xF0) lo = 0x90; if (c == 0xF4) hi = 0x8F; }
+    else return 0;
+    if ((size_t)(end - p) < n) return 0;
+    if (p[1] < lo || p[1] > hi) return 0;
+    for (size_t i = 2; i < n; i++) if ((p[i] & 0xC0u) != 0x80u) return 0;
+    return n;
+}
+
 static int pstr(jp *s, char **out, size_t *olen) {
     if (s->p >= s->end || *s->p != '"') return fail(s, "expected string");
     s->p++;
@@ -81,6 +97,13 @@ static int pstr(jp *s, char **out, size_t *olen) {
     while (s->p < s->end && *s->p != '"') {
         unsigned char c = (unsigned char)*s->p++;
         if (c < 0x20) return fail(s, "control character in string");
+        if (c >= 0x80) {
+            size_t n = utf8_seq((const unsigned char *)s->p - 1, (const unsigned char *)s->end);
+            if (!n) return fail(s, "invalid UTF-8 in string");
+            o[k++] = (char)c;
+            for (size_t i = 1; i < n; i++) o[k++] = *s->p++;
+            continue;
+        }
         if (c != '\\') { o[k++] = (char)c; continue; }
         if (s->p >= s->end) return fail(s, "bad escape");
         char e = *s->p++;

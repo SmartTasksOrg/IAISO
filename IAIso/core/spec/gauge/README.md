@@ -30,14 +30,6 @@ A **reading** is a `GaugeConfig` plus a list of **signals**. Evaluating a readin
 
 A config that breaks a rule is rejected as a whole (`config_error`); nothing is evaluated.
 
-### 1.3 Reading documents and implementation limits
-
-- A reading is JSON with no duplicate keys in any object; behaviour for duplicate keys is undefined.
-- "Integer" means a JSON number with an integral value: `5` and `5.0` are the same integer.
-- Every number must fit IEEE-754 binary64. An implementation may reject a whole reading it cannot represent (a
-  number outside binary64, more signals than its limit; the C reference allows 4096) with an error. It must never
-  return a gauge for such a reading. Conformance vectors stay inside these limits.
-
 ### 1.2 Signal (every class)
 
 | Field        | Type   | Rule |
@@ -49,6 +41,21 @@ A config that breaks a rule is rejected as a whole (`config_error`); nothing is 
 | `weight`     | real   | optional, default `1`, `0 ≤ weight ≤ 1` |
 | `max_age`    | real   | optional, overrides the config's, `> 0` |
 | `source`, `layer`, `unit`, `read_semantics` | string | optional, informational (`read_semantics` see §2.1) |
+
+### 1.3 Reading documents and implementation limits
+
+- A reading document is JSON text (RFC 8259) in UTF-8. Strings must be well-formed: no invalid UTF-8 and no lone
+  surrogate (raw or as a `\u` escape). Object keys must not contain U+0000. NaN and Infinity are not JSON numbers.
+- No duplicate keys in any object; behaviour for duplicate keys is undefined.
+- "Integer" means a JSON number with an integral value: `5` and `5.0` are the same integer.
+- Every number must fit IEEE-754 binary64: a number whose value overflows it (`1e309`, a 400-digit integer) makes
+  the document invalid.
+- An invalid document is rejected whole with an error, never evaluated: an implementation must never return a gauge
+  for it. The Python reference does this in `iaiso.gauge.loads` / `evaluate_json`, the C reference in
+  `iaiso_gauge_evaluate_json`.
+- An implementation may also reject, whole and with an error, a valid document beyond its own limits. The C
+  reference's limits: 4096 signals or required ids; nesting depth 64; a number token of at most 63 characters
+  (so `1e70`, not a 70-digit integer). Conformance vectors stay inside these limits.
 
 ## 2. Signal classes
 

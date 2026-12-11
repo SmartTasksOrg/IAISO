@@ -130,9 +130,83 @@ def test_c_and_python_agree_on_aggregation(seed):
 def test_verifier_regressions(cfg, sigs):
     crc, cres = c_eval(cfg, sigs)
     prc, pres = py_eval(cfg, sigs)                     # never raises (M4)
-    if crc == -1:                                      # §1.3: C refuses a reading it cannot represent (here a 301-digit number)
+    if crc == -1:                                      # §1.3: a 301-character number token is over C's 63-character limit
         assert pres["invalid"] == [{"id": "w", "reason": "bad_weight"}]
         return
     assert crc == prc and same(cres, pres), (cres, pres)
     if cres is not None:
         assert all(f.endswith((":over_capacity", ":persistent_watermark")) for f in cres["flags"])
+
+
+# ---------------------------------------------------------------- raw JSON text (battle 4 recheck F1, F3, F4, F13, F14)
+
+def c_eval_text(raw: bytes):
+    rc = LIB.iaiso_gauge_evaluate_json(raw, len(raw), OUT, len(OUT), ERR)
+    return rc, (json.loads(OUT.value.decode("utf-8")) if rc == 0 else None)   # the output must be valid UTF-8 JSON
+
+
+def py_eval_text(raw: bytes):
+    try:
+        return 0, gauge.evaluate_json(raw)
+    except gauge.GaugeConfigError:
+        return 1, None
+    except ValueError:
+        return -1, None
+
+
+OCC = '"class":"occupancy","provenance":"measured","ts":99,"value":%s,"capacity":2'
+CFG = '{"now":100}'
+
+
+def doc(sig: str, cfg: str = CFG) -> bytes:
+    return ('{"config":%s,"signals":[%s]}' % (cfg, sig)).encode("utf-8", "surrogatepass")
+
+
+REJECTED_BY_BOTH = {
+    "invalid_utf8_long_id": b'{"config":{"now":100},"signals":[{"id":"a' + b"\x80" * 1000 + b'","class":"metadata","provenance":"measured","ts":99}]}',
+    "invalid_utf8_short_id": b'{"config":{"now":100},"signals":[{"id":"\xff\xfe","class":"metadata","provenance":"measured","ts":99}]}',
+    "overlong_utf8": b'{"config":{"now":100},"signals":[{"id":"\xc0\xaf","class":"metadata","provenance":"measured","ts":99}]}',
+    "encoded_surrogate": b'{"config":{"now":100},"signals":[{"id":"\xed\xa0\x80","class":"metadata","provenance":"measured","ts":99}]}',
+    "invalid_utf8_required": b'{"config":{"now":100,"required":["\x80\x80"]},"signals":[]}',
+    "lone_surrogate_escape": doc('{"id":"\\ud800",%s}' % (OCC % "1")),
+    "value_1e309": doc('{"id":"o",%s}' % (OCC % "1e309")),
+    "value_neg_1e309": doc('{"id":"o",%s}' % (OCC % "-1e309")),
+    "NaN_literal": doc('{"id":"o",%s}' % (OCC % "NaN")),
+    "Infinity_literal": doc('{"id":"o",%s}' % (OCC % "Infinity")),
+    "state_key_nul": doc('{"id":"s","class":"state","provenance":"measured","ts":100,"value":"a","states":{"a\\u0000":0.7}}'),
+    "signals_string": b'{"config":{"now":100},"signals":"abc"}',
+    "signals_object": b'{"config":{"now":100},"signals":{"a":1}}',
+    "signals_null": b'{"config":{"now":100},"signals":null}',
+    "not_an_object": b'[1,2]',
+}
+CONFIG_ERROR_BY_BOTH = {"config_list": b'{"config":[["now",100]],"signals":[]}'}
+C_LIMIT_ONLY = {   # valid documents beyond the C reference's declared limits (§1.3): C errors, Python evaluates
+    "number_token_70_digits": doc('{"id":"o",%s}' % (OCC % ("1" + "0" * 69))),
+    "nesting_65": doc('{"id":"m","class":"metadata","provenance":"measured","ts":99,"value":%s}' % ("[" * 65 + "]" * 65)),
+}
+
+
+@pytest.mark.parametrize("name", sorted(REJECTED_BY_BOTH))
+def test_invalid_documents_are_rejected_by_both(name):
+    assert c_eval_text(REJECTED_BY_BOTH[name])[0] == -1
+    assert py_eval_text(REJECTED_BY_BOTH[name])[0] == -1
+
+
+@pytest.mark.parametrize("name", sorted(CONFIG_ERROR_BY_BOTH))
+def test_config_errors_agree(name):
+    assert c_eval_text(CONFIG_ERROR_BY_BOTH[name])[0] == 1 and py_eval_text(CONFIG_ERROR_BY_BOTH[name])[0] == 1
+
+
+@pytest.mark.parametrize("name", sorted(C_LIMIT_ONLY))
+def test_c_limits_are_the_declared_ones(name):
+    assert c_eval_text(C_LIMIT_ONLY[name])[0] == -1
+    assert py_eval_text(C_LIMIT_ONLY[name])[0] == 0
+
+
+def test_four_byte_ids_at_the_limit_keep_whole_flags():
+    sid = "\U0001F600" * 128
+    for raw in (doc('{"id":"%s",%s}' % (sid, OCC % "3")),
+                doc('{"id":"%s",%s}' % ("\\ud83d\\ude00" * 128, OCC % "3"))):
+        crc, cres = c_eval_text(raw)
+        prc, pres = py_eval_text(raw)
+        assert crc == prc == 0 and same(cres, pres) and cres["flags"] == [sid + ":over_capacity"]

@@ -9,7 +9,21 @@
 
 static char out[1 << 20];
 
+/* The output must be well-formed UTF-8 (battle 4 recheck F1: the iaiso-hw reader did not check it, so the first
+ * fuzz_gauge could not see ids cut inside a multibyte sequence). */
+static void check_utf8(const unsigned char *p) {
+    while (*p) {
+        unsigned c = *p;
+        size_t n = c < 0x80 ? 1 : (c >= 0xC2 && c <= 0xDF) ? 2 : (c >= 0xE0 && c <= 0xEF) ? 3 : (c >= 0xF0 && c <= 0xF4) ? 4 : 0;
+        if (!n) abort();
+        for (size_t i = 1; i < n; i++) if ((p[i] & 0xC0u) != 0x80u) abort();
+        if ((c == 0xE0 && p[1] < 0xA0) || (c == 0xED && p[1] > 0x9F) || (c == 0xF0 && p[1] < 0x90) || (c == 0xF4 && p[1] > 0x8F)) abort();
+        p += n;
+    }
+}
+
 static void check_json(void) {
+    check_utf8((const unsigned char *)out);
     jarena a = {0};
     char pe[IAISO_ERR_LEN];
     if (!json_parse(&a, out, strlen(out), pe, sizeof pe)) abort();   /* output must be JSON we can read back */

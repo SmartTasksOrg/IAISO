@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from iaiso import gauge
 from iaiso.gauge import GaugeConfigError, aggregate, evaluate
 
 SPEC = Path(__file__).resolve().parent.parent.parent / "spec" / "gauge"
@@ -115,6 +116,54 @@ def test_aggregate_rejects_bad_threshold(threshold) -> None:    # B4-VER m2
 def test_aggregate_rejects_non_dict_readings() -> None:        # B4-VER m2
     with pytest.raises(ValueError):
         aggregate([0.5])
+
+
+@pytest.mark.parametrize("text", [
+    '{"config":{"now":1},"signals":[{"id":"o","class":"occupancy","provenance":"measured","ts":1,"value":1e309,"capacity":2}]}',
+    '{"config":{"now":1},"signals":[{"id":"o","class":"occupancy","provenance":"measured","ts":1,"value":NaN,"capacity":2}]}',
+    '{"config":{"now":1},"signals":[{"id":"o","class":"occupancy","provenance":"measured","ts":1,"value":-Infinity,"capacity":2}]}',
+    '{"config":{"now":1},"signals":[{"id":"o","class":"occupancy","provenance":"measured","ts":1,"value":1' + "0" * 400 + ',"capacity":2}]}',
+    '{"config":{"now":1},"signals":[{"id":"\\ud800","class":"metadata","provenance":"measured","ts":1}]}',
+    '{"config":{"now":1},"signals":[{"id":"s","class":"state","provenance":"measured","ts":1,"value":"a","states":{"a\\u0000":1}}]}',
+    '{"config":{"now":1},"signals":"abc"}', '{"config":{"now":1},"signals":null}', '[]',
+])
+def test_evaluate_json_rejects_invalid_documents(text: str) -> None:      # battle 4 recheck F3, F13, F14
+    with pytest.raises(ValueError):
+        gauge.evaluate_json(text)
+
+
+def test_evaluate_json_rejects_invalid_utf8() -> None:
+    with pytest.raises(ValueError):
+        gauge.evaluate_json(b'{"config":{"now":1},"signals":[{"id":"\xff","class":"metadata","provenance":"measured","ts":1}]}')
+
+
+def test_evaluate_json_matches_evaluate() -> None:
+    text = '{"config":{"now":10},"signals":[{"id":"o","class":"occupancy","provenance":"measured","ts":9,"value":7,"capacity":10}]}'
+    assert gauge.evaluate_json(text) == evaluate({"now": 10}, [{"id": "o", "class": "occupancy", "provenance": "measured",
+                                                                "ts": 9, "value": 7, "capacity": 10}])
+
+
+@pytest.mark.parametrize("config", [[["now", 1]], "now", 5])
+def test_config_must_be_an_object(config) -> None:                        # battle 4 recheck F13
+    with pytest.raises(GaugeConfigError):
+        evaluate(config, [])
+
+
+@pytest.mark.parametrize("signals", [None, "abc", {"id": "x"}, (s for s in [])])
+def test_signals_must_be_a_list(signals) -> None:                         # battle 4 recheck F13
+    with pytest.raises(ValueError):
+        evaluate({"now": 1.0}, signals)
+
+
+def test_lone_surrogate_id_is_not_a_valid_id() -> None:                   # battle 4 recheck F14
+    r = evaluate({"now": 1.0}, [{"id": "\ud800", "class": "metadata", "provenance": "measured", "ts": 1.0}])
+    assert r["invalid"] == [{"id": "#0", "reason": "missing_id"}]
+
+
+def test_aggregate_json() -> None:
+    assert gauge.aggregate_json('{"readings":[{"gauge":0.5,"provenance":"measured"}],"threshold":0.4}')["count_at_or_above"] == 1
+    with pytest.raises(ValueError):
+        gauge.aggregate_json('{"readings":{"gauge":0.5}}')
 
 
 def test_aggregate_rejects_unknown_provenance() -> None:

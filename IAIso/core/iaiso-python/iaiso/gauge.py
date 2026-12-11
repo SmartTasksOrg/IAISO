@@ -11,11 +11,13 @@ section of the spec it implements. No third-party dependencies.
 """
 from __future__ import annotations
 
+import json
 import math
 import sys
 from typing import Any, Iterable
 
-__all__ = ["evaluate", "aggregate", "GaugeConfigError", "PROVENANCE_ORDER", "CONTRIBUTING", "SPEC_VERSION"]
+__all__ = ["evaluate", "aggregate", "loads", "evaluate_json", "aggregate_json", "GaugeConfigError", "PROVENANCE_ORDER",
+           "CONTRIBUTING", "SPEC_VERSION"]
 
 SPEC_VERSION = "1.0"
 PROVENANCE_ORDER = ("measured", "simulated", "replayed", "emulated")   # §4, iaiso_hw_kind order
@@ -46,12 +48,82 @@ def _num(x: Any) -> bool:
 
 
 def _good_id(i: Any) -> bool:
-    """§1.2: non-empty, at most 128 code points, no U+0000, not starting with '#'."""
-    return isinstance(i, str) and 0 < len(i) <= 128 and "\x00" not in i and not i.startswith("#")
+    """§1.2: non-empty, at most 128 code points, no U+0000, not starting with '#'; Unicode scalar values only
+    (a lone surrogate is not text: battle 4 recheck F14)."""
+    return isinstance(i, str) and 0 < len(i) <= 128 and "\x00" not in i and not i.startswith("#") \
+        and not any("\ud800" <= ch <= "\udfff" for ch in i)
+
+
+def _no_constants(name: str) -> Any:
+    raise ValueError(f"{name} is not a JSON number (§1.3)")
+
+
+def _float(text: str) -> float:
+    v = float(text)
+    if not math.isfinite(v):
+        raise ValueError(f"number {text[:24]}... is outside binary64 (§1.3)")
+    return v
+
+
+def _int(text: str) -> int:
+    v = int(text)
+    if not -sys.float_info.max <= v <= sys.float_info.max:
+        raise ValueError(f"number {text[:24]}... is outside binary64 (§1.3)")
+    return v
+
+
+def _check_text(x: Any, depth: int = 0) -> None:
+    if depth > 1000:
+        raise ValueError("nesting too deep")
+    if isinstance(x, str):
+        if any("\ud800" <= ch <= "\udfff" for ch in x):
+            raise ValueError("lone surrogate in a string (§1.3)")
+    elif isinstance(x, list):
+        for v in x:
+            _check_text(v, depth + 1)
+    elif isinstance(x, dict):
+        for k, v in x.items():
+            if "\x00" in k:
+                raise ValueError("U+0000 in an object key (§1.3)")
+            _check_text(k, depth + 1)
+            _check_text(v, depth + 1)
+
+
+def loads(text: str | bytes) -> Any:
+    """Parse a reading document strictly (§1.3; battle 4 recheck F3): UTF-8 only, no NaN/Infinity literals, no number
+    outside binary64, no lone surrogate in a string, no U+0000 in an object key. ValueError otherwise, so no gauge is
+    ever returned for a document that another implementation must reject."""
+    if isinstance(text, (bytes, bytearray)):
+        text = bytes(text).decode("utf-8")           # UnicodeDecodeError is a ValueError
+    try:
+        doc = json.loads(text, parse_constant=_no_constants, parse_float=_float, parse_int=_int)
+    except RecursionError as e:
+        raise ValueError("nesting too deep") from e
+    _check_text(doc)
+    return doc
+
+
+def evaluate_json(text: str | bytes) -> dict:
+    """{"config": ..., "signals": [...]} as JSON text, as iaiso_gauge_evaluate_json takes it in C. ValueError for a
+    document that is not a reading; GaugeConfigError (a ValueError) for a bad config."""
+    doc = loads(text)
+    if not isinstance(doc, dict):
+        raise ValueError("reading is not a JSON object")
+    return evaluate(doc.get("config"), doc.get("signals"))
+
+
+def aggregate_json(text: str | bytes) -> dict:
+    """{"readings": [...], "threshold": t?} as JSON text, as iaiso_gauge_aggregate_json takes it in C."""
+    doc = loads(text)
+    if not isinstance(doc, dict):
+        raise ValueError("aggregation input is not a JSON object")
+    return aggregate(doc.get("readings"), *(() if "threshold" not in doc else (doc["threshold"],)))
 
 
 def _config(cfg: dict) -> dict:
     """§1.1: defaults and rules. Raises GaugeConfigError."""
+    if cfg is not None and not isinstance(cfg, dict):              # recheck F13
+        raise GaugeConfigError("config must be an object")
     c = {"max_age": 10.0, "future_skew": 1.0, "fail_policy": "fail_closed", "required": [],
          "elevated_threshold": 0.5, "escalation_threshold": 0.85}
     c.update(cfg or {})
@@ -153,8 +225,11 @@ def _g_state(s: dict) -> float:
 
 
 def evaluate(config: dict, signals: Iterable[dict]) -> dict:
-    """Evaluate one reading (§1-§4, §6). Raises GaugeConfigError for a bad config (§1.1)."""
+    """Evaluate one reading (§1-§4, §6). Raises GaugeConfigError for a bad config (§1.1) and ValueError when
+    signals is not a list (recheck F13: a string or an object used to be iterated)."""
     c = _config(config)
+    if not isinstance(signals, (list, tuple)):
+        raise ValueError("signals must be a list")
     signals = list(signals)
     fail_closed = c["fail_policy"] == "fail_closed"
     contributions: dict[str, float] = {}
@@ -261,6 +336,8 @@ def evaluate(config: dict, signals: Iterable[dict]) -> dict:
 
 def aggregate(readings: Iterable[dict], threshold: float = 0.85) -> dict:
     """Summary above node level (§5). Raises ValueError for an empty list or a gauge outside [0, 1]."""
+    if not isinstance(readings, (list, tuple)):
+        raise ValueError("readings must be a list")
     readings = list(readings)
     if not readings:
         raise ValueError("aggregate needs at least one reading")
