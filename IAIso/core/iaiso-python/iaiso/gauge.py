@@ -12,6 +12,7 @@ section of the spec it implements. No third-party dependencies.
 from __future__ import annotations
 
 import math
+import sys
 from typing import Any, Iterable
 
 __all__ = ["evaluate", "aggregate", "GaugeConfigError", "PROVENANCE_ORDER", "CONTRIBUTING", "SPEC_VERSION"]
@@ -36,7 +37,17 @@ class _Invalid(Exception):
 
 
 def _num(x: Any) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+    """A finite number that fits IEEE-754 binary64 (verifier M4: math.isfinite raised OverflowError on huge ints)."""
+    if isinstance(x, bool):
+        return False
+    if isinstance(x, int):
+        return -sys.float_info.max <= x <= sys.float_info.max
+    return isinstance(x, float) and math.isfinite(x)
+
+
+def _good_id(i: Any) -> bool:
+    """§1.2: non-empty, at most 128 code points, no U+0000, not starting with '#'."""
+    return isinstance(i, str) and 0 < len(i) <= 128 and "\x00" not in i and not i.startswith("#")
 
 
 def _config(cfg: dict) -> dict:
@@ -52,23 +63,25 @@ def _config(cfg: dict) -> dict:
         raise GaugeConfigError("future_skew must be >= 0")
     if c["fail_policy"] not in ("fail_closed", "exclude"):
         raise GaugeConfigError("fail_policy must be 'fail_closed' or 'exclude'")
-    if not isinstance(c["required"], list) or not all(isinstance(r, str) for r in c["required"]):
-        raise GaugeConfigError("required must be a list of ids")
+    if not isinstance(c["required"], list) or not all(_good_id(r) for r in c["required"]):
+        raise GaugeConfigError("required must be a list of valid ids (§1.2 rules)")
     e, x = c["elevated_threshold"], c["escalation_threshold"]
-    if not (_num(e) and _num(x) and 0 <= e < x <= 1):
+    if not (_num(e) and _num(x) and 0 <= float(e) < float(x) <= 1):
         raise GaugeConfigError("need 0 <= elevated_threshold < escalation_threshold <= 1")
+    for k in ("now", "max_age", "future_skew", "elevated_threshold", "escalation_threshold"):
+        c[k] = float(c[k])            # §1.3: every number is a binary64, as in every other implementation
     return c
 
 
 def _counter(v: Any) -> int:
-    """§2.2: a JSON integer up to 2^53, or a string of decimal digits (full 64-bit range)."""
+    """§2.2: a JSON number with an integral value up to 2^53 - 1, or a string of decimal digits (full 64-bit range)."""
     if isinstance(v, bool):
         raise _Invalid("bad_count")
     if isinstance(v, int):
-        if v < 0 or v > 2 ** 53:
+        if v < 0 or v > 2 ** 53 - 1:
             raise _Invalid("bad_count")
         return v
-    if isinstance(v, float) and v.is_integer() and 0 <= v <= 2 ** 53:
+    if isinstance(v, float) and v.is_integer() and 0 <= v <= 2 ** 53 - 1:
         return int(v)
     if isinstance(v, str) and v.isascii() and v.isdigit() and len(v) <= 20:
         n = int(v)
@@ -85,11 +98,12 @@ def _g_occupancy(s: dict, flags: list) -> float:
     if not _num(cap) or cap <= 0:
         raise _Invalid("bad_capacity")
     low, high = s.get("low", 0.5), s.get("high", 0.9)
-    if not (_num(low) and _num(high) and 0 <= low < high <= 1):
+    if not (_num(low) and _num(high) and 0 <= float(low) < float(high) <= 1):
         raise _Invalid("bad_thresholds")
+    value, cap, low, high = float(value), float(cap), float(low), float(high)   # §1.3 binary64
     rs = s.get("read_semantics", "instantaneous")
     if rs not in READ_SEMANTICS:
-        raise _Invalid("bad_value")
+        raise _Invalid("bad_read_semantics")
     if value > cap:
         flags.append(f"{s['id']}:over_capacity")
     if rs == "persistent_watermark":
@@ -111,10 +125,11 @@ def _g_rate(s: dict, resets: list) -> float:
     scale = s.get("scale")
     if not _num(scale) or scale <= 0:
         raise _Invalid("bad_scale")
+    scale = float(scale)
     prev_ts = s.get("prev_ts")
-    if not _num(prev_ts) or s["ts"] - prev_ts <= 0:
+    if not _num(prev_ts) or float(s["ts"]) - float(prev_ts) <= 0:
         raise _Invalid("bad_interval")
-    dt = s["ts"] - prev_ts
+    dt = float(s["ts"]) - float(prev_ts)
     if count >= prev:
         d = count - prev
     elif width < 64:
@@ -152,7 +167,7 @@ def evaluate(config: dict, signals: Iterable[dict]) -> dict:
     seen_ids: set[str] = set()
 
     ids = [s.get("id") if isinstance(s, dict) else None for s in signals]
-    good_id = [isinstance(i, str) and 0 < len(i) <= 128 and "\x00" not in i and not i.startswith("#") for i in ids]
+    good_id = [_good_id(i) for i in ids]
     counts: dict[str, int] = {}
     for i, ok in zip(ids, good_id):
         if ok:
@@ -162,7 +177,7 @@ def evaluate(config: dict, signals: Iterable[dict]) -> dict:
     def fail(name: str, reason: str, weight: Any) -> None:
         invalid.append({"id": name, "reason": reason})
         if fail_closed:
-            w = weight if _num(weight) and 0 <= weight <= 1 else 1.0
+            w = float(weight) if _num(weight) and 0 <= weight <= 1 else 1.0
             contributions[name] = max(contributions.get(name, 0.0), w * 1.0)
 
     for idx, s in enumerate(signals):
@@ -202,7 +217,7 @@ def evaluate(config: dict, signals: Iterable[dict]) -> dict:
                 g = _g_rate(s, local_resets)
             else:
                 g = _g_state(s)
-            if s["ts"] > c["now"] + c["future_skew"]:                            # §3 step 4
+            if float(s["ts"]) > c["now"] + c["future_skew"]:                     # §3 step 4
                 raise _Invalid("future_timestamp")
         except _Invalid as e:
             fail(sid, e.reason, weight)
@@ -210,7 +225,8 @@ def evaluate(config: dict, signals: Iterable[dict]) -> dict:
         flags.extend(local_flags)
         resets.extend(local_resets)
         kinds.append(PROVENANCE_ORDER.index(s["provenance"]))
-        if c["now"] - s["ts"] > max_age:                                        # §3 stale
+        weight, max_age = float(weight), float(max_age)
+        if c["now"] - float(s["ts"]) > max_age:                                 # §3 stale
             stale.append(sid)
             if fail_closed:
                 contributions[sid] = weight * 1.0
@@ -248,9 +264,13 @@ def aggregate(readings: Iterable[dict], threshold: float = 0.85) -> dict:
     readings = list(readings)
     if not readings:
         raise ValueError("aggregate needs at least one reading")
+    if not _num(threshold) or not 0 <= threshold <= 1:
+        raise ValueError("threshold must be a number in [0, 1]")
     gs = []
     kinds = []
     for r in readings:
+        if not isinstance(r, dict):
+            raise ValueError("every reading must be an object")
         g = r.get("gauge")
         if not _num(g) or not 0 <= g <= 1:
             raise ValueError("every gauge must be a number in [0, 1]")
@@ -264,5 +284,5 @@ def aggregate(readings: Iterable[dict], threshold: float = 0.85) -> dict:
     ordered = sorted(gs)
     k = math.ceil(0.95 * n)
     return {"n": n, "max": ordered[-1], "mean": sum(gs) / n, "p95": ordered[k - 1],
-            "count_at_or_above": sum(1 for g in gs if g >= threshold - EPS),
+            "count_at_or_above": sum(1 for g in gs if g >= float(threshold) - EPS),
             "provenance": PROVENANCE_ORDER[max(kinds)] if kinds else None}

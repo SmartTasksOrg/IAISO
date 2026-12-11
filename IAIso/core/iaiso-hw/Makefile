@@ -38,7 +38,7 @@ $(B)/aarch64/libiaiso_hw.so: $(CORE) $(HW) include/iaiso_hw.h
 # Python binding + differential test against the iaiso Python reference, SmartFabric fingerprint checks
 PYTHON ?= python3
 test-python: $(B)/host/libiaiso_hw.so $(B)/host/fake_nvml.so
-	IAISO_HW_LIB=$(CURDIR)/$(B)/host/libiaiso_hw.so PYTHONPATH=$(CURDIR)/python $(PYTHON) -m pytest -q -p no:cacheprovider python/tests
+	IAISO_HW_LIB=$(CURDIR)/$(B)/host/libiaiso_hw.so PYTHONPATH=$(CURDIR)/python:$(CURDIR)/../iaiso-python $(PYTHON) -m pytest -q -p no:cacheprovider python/tests
 
 $(B)/host/test_profile: tests/test_profile.c $(B)/host/libiaiso_hw.a
 	$(CC) $(CFLAGS) -Wno-conversion $(INC) $< $(B)/host/libiaiso_hw.a $(LDLIBS) -o $@
@@ -187,6 +187,10 @@ fuzz:
 	@mkdir -p $(B)/fuzz/corpus_emi
 	clang -g -O1 -fsanitize=fuzzer,address,undefined -D_POSIX_C_SOURCE=200809L $(INC) tests/fuzz/fuzz_emi.c $(CORE) $(HW) $(LDLIBS) -o $(B)/fuzz/fuzz_emi
 	cd $(B)/fuzz && ./fuzz_emi -max_total_time=$${FUZZ_SECONDS:-60} -rss_limit_mb=2048 -print_final_stats=1 corpus_emi
+	@mkdir -p $(B)/fuzz/corpus_gauge
+	clang -g -O1 -fsanitize=fuzzer,address,undefined -D_POSIX_C_SOURCE=200809L $(INC) tests/fuzz/fuzz_gauge.c $(CORE) $(HW) $(LDLIBS) -o $(B)/fuzz/fuzz_gauge
+	cp $(SPEC)/gauge/vectors.json $(B)/fuzz/corpus_gauge/ 2>/dev/null || true
+	cd $(B)/fuzz && ./fuzz_gauge -max_total_time=$${FUZZ_SECONDS:-60} -rss_limit_mb=2048 -print_final_stats=1 corpus_gauge
 
 tsan:
 	@mkdir -p $(B)/tsan

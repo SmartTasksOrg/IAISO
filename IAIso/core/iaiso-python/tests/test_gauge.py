@@ -84,6 +84,39 @@ def test_bad_config_is_rejected_not_evaluated() -> None:
         evaluate({"now": float("nan")}, [])
 
 
+def test_counter_boundary_is_2_53_minus_1() -> None:          # B4-VER M2: 2^53 itself is not exact-safe
+    base = {"id": "c", "class": "rate", "provenance": "measured", "ts": 10.0, "prev_ts": 9.0, "scale": 1.0}
+    ok = evaluate({"now": 10.0}, [dict(base, prev_count=2 ** 53 - 2, count=2 ** 53 - 1)])
+    assert ok["invalid"] == []
+    bad = evaluate({"now": 10.0}, [dict(base, prev_count=2 ** 53 - 2, count=2 ** 53)])
+    assert bad["invalid"] == [{"id": "c", "reason": "bad_count"}]
+
+
+@pytest.mark.parametrize("field", ["value", "capacity", "weight", "max_age", "ts"])
+def test_huge_integers_never_raise(field: str) -> None:        # B4-VER M4: was OverflowError
+    s = {"id": "o", "class": "occupancy", "provenance": "measured", "ts": 9.0, "value": 1, "capacity": 2}
+    s[field] = 10 ** 400
+    r = evaluate({"now": 10.0}, [s])
+    assert r["invalid"] and r["invalid"][0]["id"] == "o"
+
+
+@pytest.mark.parametrize("bad", [["a\u0000b"], [""], ["#0"], ["x" * 129], [3], "q"])
+def test_required_must_hold_valid_ids(bad) -> None:            # B4-VER M1: fail closed on a malformed required list
+    with pytest.raises(GaugeConfigError):
+        evaluate({"now": 10.0, "required": bad}, [])
+
+
+@pytest.mark.parametrize("threshold", [1.5, -0.1, True, "0.5", float("nan")])
+def test_aggregate_rejects_bad_threshold(threshold) -> None:    # B4-VER m2
+    with pytest.raises(ValueError):
+        aggregate([{"gauge": 0.2, "provenance": "measured"}], threshold)
+
+
+def test_aggregate_rejects_non_dict_readings() -> None:        # B4-VER m2
+    with pytest.raises(ValueError):
+        aggregate([0.5])
+
+
 def test_aggregate_rejects_unknown_provenance() -> None:
     with pytest.raises(ValueError):
         aggregate([{"gauge": 0.2, "provenance": "guessed"}])

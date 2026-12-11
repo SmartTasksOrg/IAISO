@@ -35,7 +35,10 @@
     "required": {
      "type": "array",
      "items": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^#\\u0000][^\\u0000]*$"
      }
     },
     "elevated_threshold": {
@@ -63,7 +66,7 @@
     {
      "type": "integer",
      "minimum": 0,
-     "maximum": 9007199254740992
+     "maximum": 9007199254740991
     },
     {
      "type": "string",

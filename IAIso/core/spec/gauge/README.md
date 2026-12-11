@@ -1,6 +1,6 @@
 # IAIso Pressure Gauge (IPG) — Normative Specification
 
-**Version: 1.0** · Battle 4 (2026-12-11), decisions B4-IPG-D01…D12
+**Version: 1.0** · Battle 4 (2026-12-11), decisions B4-IPG-D01…D13, clarified after the independent verifier (B4-VER)
 
 The pressure gauge turns readings from any layer of a computing stack — a SoC's firmware flags, a switch's buffer
 watermarks, a NIC's error counters, a hypervisor's CPU-ready time — into one number in `[0, 1]`, with the same
@@ -24,11 +24,19 @@ A **reading** is a `GaugeConfig` plus a list of **signals**. Evaluating a readin
 | `max_age`              | real (seconds)  | `10`            | `> 0`                                 |
 | `future_skew`          | real (seconds)  | `1`             | `≥ 0`                                 |
 | `fail_policy`          | string          | `"fail_closed"` | `"fail_closed"` or `"exclude"`        |
-| `required`             | list of ids     | `[]`            | strings                               |
+| `required`             | list of ids     | `[]`            | each a valid id (§1.2 `id` rules)     |
 | `elevated_threshold`   | real            | `0.5`           | `0 ≤ elevated < escalation ≤ 1`       |
 | `escalation_threshold` | real            | `0.85`          | as above                              |
 
 A config that breaks a rule is rejected as a whole (`config_error`); nothing is evaluated.
+
+### 1.3 Reading documents and implementation limits
+
+- A reading is JSON with no duplicate keys in any object; behaviour for duplicate keys is undefined.
+- "Integer" means a JSON number with an integral value: `5` and `5.0` are the same integer.
+- Every number must fit IEEE-754 binary64. An implementation may reject a whole reading it cannot represent (a
+  number outside binary64, more signals than its limit; the C reference allows 4096) with an error. It must never
+  return a gauge for such a reading. Conformance vectors stay inside these limits.
 
 ### 1.2 Signal (every class)
 
@@ -51,7 +59,7 @@ temperature is metadata, because IAIso does not do thermal protection.
 ### 2.1 occupancy — a level against a capacity
 
 Fields: `value` (real `≥ 0`), `capacity` (real `> 0`), `low` (default `0.5`), `high` (default `0.9`),
-`0 ≤ low < high ≤ 1`.
+`0 ≤ low < high ≤ 1`, `read_semantics` (optional, below).
 
 ```
 u = min(value / capacity, 1)
@@ -66,8 +74,9 @@ g = clamp((u - low) / (high - low), 0, 1)
 ### 2.2 rate — events per second from a counter
 
 Fields: `count`, `prev_count` (non-negative integers), `prev_ts` (real), `width` (integer `1…64`, default `64`),
-`scale` (real `> 0`, events per second). A counter is a JSON integer up to `2^53`, or a string of decimal digits for
-the full 64-bit range (implementations parse it exactly). Both counts must be `< 2^width`.
+`scale` (real `> 0`, events per second). A counter is a JSON integer up to `2^53 − 1` (the largest a binary64 holds
+exactly), or a string of 1 to 20 decimal digits for the full 64-bit range (implementations parse it exactly). Both
+counts must be `< 2^width`.
 
 ```
 dt = ts - prev_ts                      (dt ≤ 0 is invalid: bad_interval)
@@ -88,8 +97,8 @@ Fields: `value` (string), `states` (object, name → real in `[0, 1]`; default `
 
 ### 2.4 work, metadata
 
-`value` of any JSON type. Only `id` and `class` are checked (§3 steps 1-2); a work or metadata signal is never
-invalid for its other fields, never stale, never contributes, and does not count towards `provenance`.
+`value` of any JSON type. Only `id` (step 1, including `duplicate_id`) and `class` are checked; a work or metadata
+signal is never invalid for its other fields, never stale, never contributes, and does not count towards `provenance`.
 
 ## 3. Validation, staleness, missing signals
 
@@ -98,16 +107,18 @@ Each contributing signal is checked in this order. The first failure gives its r
 1. `id`: `missing_id` (the signal is then named `#<index>`, 0-based); `duplicate_id` (every signal sharing the id;
    the id is listed once)
 2. `class`: `bad_class` · `provenance`: `bad_provenance` · `ts`: `bad_ts` · `weight`: `bad_weight` · `max_age`: `bad_max_age`
-3. class fields in the order listed in §2: `bad_value`, `bad_capacity`, `bad_thresholds`; `bad_count`, `bad_width`,
-   `bad_scale`, `bad_interval`; `bad_states`, `unknown_state`
+3. class fields in the order listed in §2: `bad_value`, `bad_capacity`, `bad_thresholds`, `bad_read_semantics`;
+   `bad_count` (either count), `bad_width`, `bad_count` (a count `≥ 2^width`), `bad_scale`, `bad_interval`;
+   `bad_states`, `unknown_state`
 4. `ts > now + future_skew`: `future_timestamp`
 
 A valid signal is **stale** when `now - ts > max_age`.
 
 Each id in `required` that no signal carries (whatever its class) is **missing**.
 
-With `fail_policy = "fail_closed"` an invalid, stale or missing signal contributes `w × 1`, where `w` is its weight
-if that weight is valid, else `1`. With `"exclude"` it contributes nothing. Either way it is listed. Nothing is
+With `fail_policy = "fail_closed"` an invalid, stale or missing signal contributes `w × 1`, where `w` is the signal's
+`weight` if it is present and a number in `[0, 1]` (whatever else failed), else `1`; a `duplicate_id` contributes `1`,
+and a missing required id `1`. With `"exclude"` it contributes nothing. Either way it is listed. Nothing is
 silently zero.
 
 ## 4. Gauge value
@@ -133,14 +144,15 @@ From device to node, the gauge is the maximum of the device gauges. Above a node
 a **summary** is reported, and a policy profile chooses which statistic governs:
 
 ```
-input:  readings [{gauge in [0,1], provenance or null}, ...] (n ≥ 1), threshold (default 0.85)
+input:  readings [{gauge in [0,1], provenance or null}, ...] (n ≥ 1, each an object), threshold in [0, 1] (default 0.85)
 n, max, mean = sum / n,
 p95 = the k-th smallest gauge with k = ceil(0.95 × n)       (nearest rank)
 count_at_or_above = number of gauges ≥ threshold − ε      (ε = 1e-9, as for bands)
 provenance = least trusted non-null provenance, or null
 ```
 
-An empty list is an error.
+An empty list, a reading that is not an object, a gauge outside `[0, 1]`, an unknown provenance or a threshold
+outside `[0, 1]` is an error.
 
 ## 6. GaugeResult
 

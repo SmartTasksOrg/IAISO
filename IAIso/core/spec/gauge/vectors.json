@@ -1735,6 +1735,315 @@
    }
   },
   {
+   "name": "long_multibyte_id_flags_kept_whole",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1500,
+     "capacity": 1000,
+     "read_semantics": "persistent_watermark"
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d",
+    "provenance": "measured",
+    "contributions": {
+     "\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d": 1.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [
+     "\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d:over_capacity",
+     "\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d:persistent_watermark"
+    ],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_json_integer_at_2_53_is_bad_count",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "c",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 99.0,
+     "prev_count": 1,
+     "count": 9007199254740992,
+     "scale": 1.0
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "c",
+    "provenance": null,
+    "contributions": {
+     "c": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "c",
+      "reason": "bad_count"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_json_integer_2_53_minus_1_is_valid",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "c",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 99.0,
+     "prev_count": 9007199254740990,
+     "count": 9007199254740991,
+     "scale": 1.0
+    }
+   ],
+   "expect": {
+    "gauge": 0.6321205588285577,
+    "band": "elevated",
+    "dominant": "c",
+    "provenance": "measured",
+    "contributions": {
+     "c": 0.6321205588285577
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "rate_integral_float_counter",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "c",
+     "class": "rate",
+     "provenance": "measured",
+     "ts": 100.0,
+     "prev_ts": 90.0,
+     "prev_count": 5.0,
+     "count": 15.0,
+     "scale": 1.0
+    }
+   ],
+   "expect": {
+    "gauge": 0.6321205588285577,
+    "band": "elevated",
+    "dominant": "c",
+    "provenance": "measured",
+    "contributions": {
+     "c": 0.6321205588285577
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "occupancy_compares_in_binary64",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "b",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 9007199254740993,
+     "capacity": 9007199254740992
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "b",
+    "provenance": "measured",
+    "contributions": {
+     "b": 1.0
+    },
+    "stale": [],
+    "invalid": [],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "invalid_bad_read_semantics",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "x",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "read_semantics": "sometimes"
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "x",
+    "provenance": null,
+    "contributions": {
+     "x": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "x",
+      "reason": "bad_read_semantics"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "early_failure_keeps_valid_weight",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "weight": 0.3
+    },
+    {
+     "id": "k",
+     "class": "pressure",
+     "provenance": "measured",
+     "ts": 99.0,
+     "weight": 0.2
+    }
+   ],
+   "expect": {
+    "gauge": 0.3,
+    "band": "nominal",
+    "dominant": "#0",
+    "provenance": null,
+    "contributions": {
+     "#0": 0.3,
+     "k": 0.2
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "#0",
+      "reason": "missing_id"
+     },
+     {
+      "id": "k",
+      "reason": "bad_class"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
+   "name": "duplicate_ignores_weights",
+   "kind": "evaluate",
+   "config": {
+    "now": 100.0
+   },
+   "signals": [
+    {
+     "id": "d",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "weight": 0.1
+    },
+    {
+     "id": "d",
+     "class": "occupancy",
+     "provenance": "measured",
+     "ts": 99.0,
+     "value": 1,
+     "capacity": 2,
+     "weight": 0.1
+    }
+   ],
+   "expect": {
+    "gauge": 1.0,
+    "band": "high",
+    "dominant": "d",
+    "provenance": null,
+    "contributions": {
+     "d": 1.0
+    },
+    "stale": [],
+    "invalid": [
+     {
+      "id": "d",
+      "reason": "duplicate_id"
+     }
+    ],
+    "missing": [],
+    "resets": [],
+    "flags": [],
+    "observed": []
+   }
+  },
+  {
    "name": "future_within_skew_is_valid",
    "kind": "evaluate",
    "config": {
@@ -2051,6 +2360,48 @@
    "signals": []
   },
   {
+   "name": "config_error_required_id_with_nul",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "required": [
+     "a\u0000b"
+    ]
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_required_id_reserved_hash",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "required": [
+     "#0"
+    ]
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_required_id_empty",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "required": [
+     ""
+    ]
+   },
+   "signals": []
+  },
+  {
+   "name": "config_error_required_not_a_list",
+   "kind": "config_error",
+   "config": {
+    "now": 1.0,
+    "required": "soc.undervoltage"
+   },
+   "signals": []
+  },
+  {
    "name": "aggregate_single",
    "kind": "aggregate",
    "readings": [
@@ -2255,6 +2606,38 @@
    "name": "aggregate_empty_is_error",
    "kind": "aggregate",
    "readings": [],
+   "expect_error": true
+  },
+  {
+   "name": "aggregate_threshold_out_of_range_is_error",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 0.5,
+     "provenance": null
+    }
+   ],
+   "threshold": 1.5,
+   "expect_error": true
+  },
+  {
+   "name": "aggregate_threshold_bool_is_error",
+   "kind": "aggregate",
+   "readings": [
+    {
+     "gauge": 0.5,
+     "provenance": null
+    }
+   ],
+   "threshold": true,
+   "expect_error": true
+  },
+  {
+   "name": "aggregate_reading_not_object_is_error",
+   "kind": "aggregate",
+   "readings": [
+    0.5
+   ],
    "expect_error": true
   },
   {

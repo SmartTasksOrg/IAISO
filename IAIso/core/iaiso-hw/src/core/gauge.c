@@ -14,7 +14,8 @@
 
 #define G_EPS 1e-9                 /* §4/§5 threshold tolerance (B4-IPG-D12) */
 #define G_MAX_SIGNALS 4096
-#define G_TWO53 9007199254740992.0
+#define G_MAX_INT 9007199254740991.0   /* 2^53 - 1: largest JSON integer a double holds exactly (verifier M2) */
+#define G_FLAG 600                      /* 128 code points x 4 bytes + suffix (verifier M3) */
 
 static const char *const PROV[4] = {"measured", "simulated", "replayed", "emulated"};   /* iaiso_hw_kind order */
 
@@ -27,7 +28,7 @@ typedef struct {
     const char **stale; int ns;
     const char **resets; int nr;
     const char **observed; int no;
-    char (*flags)[160]; int nf;
+    char (*flags)[G_FLAG]; int nf;
     const char **missing; int nm;
     char (*idx_names)[16];
     int worst_kind;
@@ -69,7 +70,7 @@ static void fail(g_out *o, const char *name, const char *reason, const jv *weigh
 static int counter(const jv *v, uint64_t *out) {
     if (!v) return -1;
     if (v->t == J_NUM) {
-        if (!isfinite(v->n) || v->n < 0 || v->n > G_TWO53 || v->n != floor(v->n)) return -1;
+        if (!isfinite(v->n) || v->n < 0 || v->n > G_MAX_INT || v->n != floor(v->n)) return -1;
         *out = (uint64_t)v->n; return 0;
     }
     if (v->t == J_STR) {
@@ -99,7 +100,8 @@ static int config(const jv *c, g_cfg *g, char err[IAISO_ERR_LEN]) {
     }
     if ((x = json_get(c, "required"))) {
         if (x->t != J_ARR) { snprintf(err, IAISO_ERR_LEN, "required must be a list of ids"); return -1; }
-        for (int i = 0; i < x->len; i++) if (x->kids[i].t != J_STR) { snprintf(err, IAISO_ERR_LEN, "required must be a list of ids"); return -1; }
+        for (int i = 0; i < x->len; i++)   /* verifier M1: every required id obeys the id rules (no U+0000, no '#') */
+            if (!good_id(&x->kids[i])) { snprintf(err, IAISO_ERR_LEN, "required must be a list of valid ids"); return -1; }
         g->required = x;
     }
     const jv *e = json_get(c, "elevated_threshold"), *s = json_get(c, "escalation_threshold");
@@ -150,11 +152,11 @@ static const char *eval_signal(const jv *s, const char *cls, const g_cfg *c, dou
         int persistent = 0;
         if (rs) {
             if (str_is(rs, "persistent_watermark")) persistent = 1;
-            else if (!str_is(rs, "instantaneous") && !str_is(rs, "periodic_watermark")) return "bad_value";
+            else if (!str_is(rs, "instantaneous") && !str_is(rs, "periodic_watermark")) return "bad_read_semantics";
         }
         if (ts->n > c->now + c->skew) return "future_timestamp";
-        if (v->n > cap->n) snprintf(o->flags[o->nf++], 160, "%s:over_capacity", sid);
-        if (persistent) snprintf(o->flags[o->nf++], 160, "%s:persistent_watermark", sid);
+        if (v->n > cap->n) snprintf(o->flags[o->nf++], G_FLAG, "%s:over_capacity", sid);
+        if (persistent) snprintf(o->flags[o->nf++], G_FLAG, "%s:persistent_watermark", sid);
         double u = v->n / cap->n;
         if (u > 1.0) u = 1.0;
         double r = (u - low) / (high - low);
@@ -355,7 +357,7 @@ int iaiso_gauge_aggregate_json(const char *in, size_t len, char *out, size_t out
     if (!doc || doc->t != J_OBJ) { snprintf(err, IAISO_ERR_LEN, "input is not a JSON object: %s", pe); goto done; }
     const jv *rd = json_get(doc, "readings"), *th = json_get(doc, "threshold");
     double threshold = 0.85;
-    if (th) { if (!is_num(th)) { snprintf(err, IAISO_ERR_LEN, "threshold must be a number"); goto done; } threshold = th->n; }
+    if (th) { if (!is_num(th) || th->n < 0 || th->n > 1) { snprintf(err, IAISO_ERR_LEN, "threshold must be a number in [0, 1]"); goto done; } threshold = th->n; }
     if (!rd || rd->t != J_ARR || rd->len == 0) { snprintf(err, IAISO_ERR_LEN, "aggregate needs at least one reading"); goto done; }
     int n = rd->len, worst = -1, count = 0;
     gs = malloc((size_t)n * sizeof *gs);
