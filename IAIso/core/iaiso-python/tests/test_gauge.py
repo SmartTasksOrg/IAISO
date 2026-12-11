@@ -1,0 +1,104 @@
+"""IAIso Pressure Gauge 1.0 (spec/gauge): properties beyond the conformance vectors, and the reading schema.
+
+The vectors (tests/test_conformance.py::test_gauge_vector) pin exact results; these tests check properties that must
+hold for every reading: G stays in [0, 1], signal order does not matter, fail_closed is never below exclude, a higher
+occupancy never lowers the gauge, and the schema accepts the well-formed vector readings.
+"""
+from __future__ import annotations
+
+import json
+import random
+from pathlib import Path
+
+import pytest
+
+from iaiso.gauge import GaugeConfigError, aggregate, evaluate
+
+SPEC = Path(__file__).resolve().parent.parent.parent / "spec" / "gauge"
+VECTORS = json.loads((SPEC / "vectors.json").read_text(encoding="utf-8"))["vectors"]
+EVAL = [v for v in VECTORS if v["kind"] == "evaluate"]
+
+
+def _random_signal(rng: random.Random, i: int, now: float) -> dict:
+    cls = rng.choice(["occupancy", "rate", "state", "metadata", "occupancy"])
+    s = {"id": f"s{i}", "class": cls, "provenance": rng.choice(["measured", "simulated", "replayed", "emulated"]),
+         "ts": now - rng.uniform(0, 15), "weight": rng.choice([1.0, 0.5, rng.random()])}
+    if cls == "occupancy":
+        s.update(value=rng.uniform(0, 1500), capacity=rng.choice([1000, 1.0, 7e9]))
+    elif cls == "rate":
+        prev = rng.randrange(0, 2 ** 40)
+        s.update(prev_count=prev, count=prev + rng.randrange(0, 10 ** 6), prev_ts=s["ts"] - rng.uniform(0.1, 30),
+                 scale=rng.choice([1.0, 100.0, 1e6]))
+    elif cls == "state":
+        s.update(value=rng.choice(["ok", "degraded", "failed", "rebuilding"]))
+    if rng.random() < 0.05:
+        s["capacity"] = 0                                                   # an invalid one now and then
+    return s
+
+
+@pytest.mark.parametrize("seed", range(200))
+def test_gauge_properties_on_random_readings(seed: int) -> None:
+    rng = random.Random(seed)
+    now = 1000.0
+    signals = [_random_signal(rng, i, now) for i in range(rng.randrange(0, 12))]
+    closed = evaluate({"now": now}, signals)
+    excluded = evaluate({"now": now, "fail_policy": "exclude"}, signals)
+    assert 0.0 <= closed["gauge"] <= 1.0
+    assert closed["gauge"] >= excluded["gauge"] - 1e-12                       # failing closed never lowers it
+    shuffled = signals[:]
+    rng.shuffle(shuffled)
+    assert evaluate({"now": now}, shuffled) == closed                       # order does not matter
+    assert (closed["dominant"] is None) == (closed["gauge"] == 0.0)
+    if closed["dominant"] is not None:
+        assert closed["contributions"][closed["dominant"]] == closed["gauge"]
+
+
+@pytest.mark.parametrize("seed", range(50))
+def test_occupancy_is_monotone(seed: int) -> None:
+    rng = random.Random(seed)
+    low = rng.uniform(0, 0.8)
+    high = rng.uniform(low + 0.01, 1.0)
+    cap = rng.choice([1.0, 1000.0, 3.2e10])
+    values = sorted(rng.uniform(0, 1.3 * cap) for _ in range(20))
+    gs = [evaluate({"now": 1.0}, [{"id": "q", "class": "occupancy", "provenance": "measured", "ts": 1.0,
+                                   "value": v, "capacity": cap, "low": low, "high": high}])["gauge"] for v in values]
+    assert gs == sorted(gs)
+
+
+def test_rate_uses_full_64_bit_range() -> None:
+    top = str(2 ** 64 - 1)
+    r = evaluate({"now": 10.0}, [{"id": "c", "class": "rate", "provenance": "measured", "ts": 10.0, "prev_ts": 9.0,
+                                  "prev_count": str(2 ** 64 - 101), "count": top, "scale": 100.0}])
+    assert r["invalid"] == [] and r["resets"] == []
+    assert r["gauge"] == pytest.approx(1 - 2.718281828459045 ** -1, abs=1e-12)
+
+
+def test_counter_above_2_53_as_json_number_is_rejected() -> None:
+    r = evaluate({"now": 10.0}, [{"id": "c", "class": "rate", "provenance": "measured", "ts": 10.0, "prev_ts": 9.0,
+                                  "prev_count": 2 ** 53 + 2, "count": 2 ** 53 + 4, "scale": 1.0}])
+    assert r["invalid"] == [{"id": "c", "reason": "bad_count"}]
+
+
+def test_bad_config_is_rejected_not_evaluated() -> None:
+    with pytest.raises(GaugeConfigError):
+        evaluate({"now": float("nan")}, [])
+
+
+def test_aggregate_rejects_unknown_provenance() -> None:
+    with pytest.raises(ValueError):
+        aggregate([{"gauge": 0.2, "provenance": "guessed"}])
+
+
+def test_schema_accepts_well_formed_vector_readings() -> None:
+    jsonschema = pytest.importorskip("jsonschema")
+    schema = json.loads((SPEC / "reading.schema.json").read_text(encoding="utf-8"))
+    jsonschema.Draft202012Validator.check_schema(schema)
+    validator = jsonschema.Draft202012Validator(schema)
+    checked = 0
+    for v in EVAL:
+        if v["expect"]["invalid"] or "bad_fields" in v["name"]:
+            continue                                                       # malformed on purpose
+        errors = list(validator.iter_errors({"config": v["config"], "signals": v["signals"]}))
+        assert not errors, f"{v['name']}: {errors[0].message}"
+        checked += 1
+    assert checked >= 30

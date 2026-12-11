@@ -16,7 +16,7 @@ INC      = -Iinclude -Isrc/core
 # 0.4.0 layout: src/core (engine, policy, consent, crypto, Layer 0 core), src/arch/{arm,x86}, src/os/{linux,windows},
 # src/gpu/{nvidia,amd}. See docs/platforms/.
 CORE     = src/core/json.c src/core/crypto.c src/core/pressure.c src/core/consent.c src/core/policy.c
-HW       = src/core/governor.c src/core/profile.c src/core/capi.c src/core/hw_core.c src/core/hw_trace.c src/core/hw_combo.c \
+HW       = src/core/governor.c src/core/profile.c src/core/capi.c src/core/hw_core.c src/core/hw_trace.c src/core/hw_combo.c src/core/gauge.c \
            $(wildcard src/arch/*/*.c src/os/*/*.c src/gpu/*/*.c)
 LDLIBS   = -lm -ldl
 B        = build
