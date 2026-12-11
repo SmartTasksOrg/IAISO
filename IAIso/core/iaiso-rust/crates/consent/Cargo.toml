@@ -8,7 +8,14 @@ authors.workspace = true
 rust-version.workspace = true
 description = "IAIso consent token issuer and verifier (HS256/RS256 JWT)"
 
+[dev-dependencies]
+# generates a throwaway RSA key at test time for the RS256 round trip (no key material in the repository)
+aws-lc-rs = "1.19.0"
+
 [dependencies]
+# aws-lc-rs is jsonwebtoken's backend (aws_lc_rs feature). Named here only to turn on prebuilt-nasm, so Windows x86_64
+# builds need no NASM install (32-bit Windows still does); Cargo merges the feature into the same aws-lc-rs build.
+aws-lc-rs = { version = "1.19.0", features = ["prebuilt-nasm"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

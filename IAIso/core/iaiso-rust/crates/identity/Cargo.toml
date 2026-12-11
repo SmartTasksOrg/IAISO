@@ -8,6 +8,10 @@ authors.workspace = true
 rust-version.workspace = true
 description = "IAIso OIDC identity verification + scope mapping"
 
+[dev-dependencies]
+# generates a throwaway RSA key at test time for the OIDC tests (no key material in the repository)
+aws-lc-rs = "1.19.0"
+
 [dependencies]
 iaiso-consent = { workspace = true }
 serde = { workspace = true }

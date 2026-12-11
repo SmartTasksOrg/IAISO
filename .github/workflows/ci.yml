@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, read 2026-10-08
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, read 2026-10-08
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0, tag checked 2026-12-11
         with:
           python-version: '3.12'
       - name: Install the package and the test runner
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, read 2026-10-08
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, read 2026-10-08
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0, tag checked 2026-12-11
         with:
           python-version: '3.12'
       - name: No document names a package the maintainers do not hold
@@ -91,7 +91,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, read 2026-10-08
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, read 2026-10-08
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0, tag checked 2026-12-11
         with:
           python-version: '3.12'
       - name: SmartTasks wheels (exact files only)
@@ -119,7 +119,7 @@ jobs:
           cp "$RUNNER_TEMP/freeze.txt" "$RUNNER_TEMP/iaiso-integrations-ci/"
       - name: Keep the evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1, read 2026-10-08
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2, tag checked 2026-12-11
         with:
           name: iaiso-integrations-ci-${{ matrix.slug }}
           path: ${{ runner.temp }}/iaiso-integrations-ci
@@ -138,7 +138,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, read 2026-10-08
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, read 2026-10-08
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0, tag checked 2026-12-11
         with:
           python-version: '3.12'
       - name: Build (CMake, Visual Studio)
@@ -169,7 +169,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, read 2026-10-08
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, read 2026-10-08
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0, tag checked 2026-12-11
         with:
           python-version: '3.12'
       - name: Pinned zig toolchain
@@ -180,7 +180,7 @@ jobs:
       - name: Build the kit (warnings are errors)
         working-directory: IAIso/core/iaiso-hw
         run: make windows-kit WINCC="python -m ziglang cc -target x86_64-windows-gnu"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1, read 2026-10-08
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2, tag checked 2026-12-11
         with:
           name: iaiso-hw-windows-kit
           path: IAIso/core/iaiso-hw/build/windows/kit
@@ -206,7 +206,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1, read 2026-10-08
         with:
           persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0, read 2026-10-08
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0, tag checked 2026-12-11
         with:
           python-version: '3.12'
       - name: Toolchain
@@ -232,7 +232,7 @@ jobs:
         run: bash IAIso/core/iaiso-hw/tools/ci_run.sh ${{ matrix.mode }} "$RUNNER_TEMP/iaiso-hw-ci"
       - name: Keep the evidence
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1, read 2026-10-08
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2, tag checked 2026-12-11
         with:
           name: iaiso-hw-ci-${{ matrix.slug }}
           path: ${{ runner.temp }}/iaiso-hw-ci

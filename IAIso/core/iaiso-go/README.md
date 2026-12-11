@@ -36,7 +36,7 @@ replace github.com/SmartTasksOrg/IAISO/IAIso/core/iaiso-go => ../path/to/IAIso/c
 Earlier documents named `github.com/iaiso/iaiso-go`. That path belongs to another GitHub
 account, not to this project: never depend on it.
 
-Requires Go **≥ 1.22**.
+Requires Go **≥ 1.26** (go-redis 9.24 needs it; 1.26 is the oldest Go release still supported).
 
 Three direct dependencies: `github.com/golang-jwt/jwt/v5` (consent
 tokens, HS256 + RS256), `github.com/goccy/go-yaml` (YAML policy files),

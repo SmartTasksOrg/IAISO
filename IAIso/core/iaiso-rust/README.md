@@ -54,7 +54,10 @@ iaiso-audit = { path = "../path/to/IAISO/IAIso/core/iaiso-rust/crates/audit" }
 # ... etc
 ```
 
-Requires Rust **≥ 1.88** (workspace MSRV).
+Requires Rust **≥ 1.95** (workspace MSRV; parking_lot 0.13 needs it). The consent and identity crates use
+`jsonwebtoken` 12 with the AWS-LC backend (`aws-lc-sys`), which is compiled from C: a C compiler is needed
+(Visual Studio Build Tools on Windows, gcc or clang elsewhere). On 64-bit Windows NASM is not needed: the prebuilt
+assembly objects are used (`prebuilt-nasm`). 32-bit Windows (`i686-pc-windows-*`) still needs NASM on `PATH`.
 
 The SDK takes a small set of direct dependencies: `serde`, `serde_json`,
 `serde_yaml`, `thiserror`, `parking_lot`, `chrono`, `jsonwebtoken`,
@@ -270,8 +273,12 @@ The workspace used to pin `simple_asn1 = "=0.6.2"` and `time = "=0.3.36"`
 to stay buildable on Rust 1.75. `time` 0.3.36 has RUSTSEC-2026-0009 (stack
 exhaustion DoS); the first fixed release (0.3.47) needs Rust 1.88, so the
 pins were removed and the MSRV raised to 1.88. `jsonwebtoken` moved from 8
-to 9, which drops `ring` 0.16 (RUSTSEC-2025-0009/-0010). `cargo audit` is
-clean apart from `unsafe-libyaml` being unmaintained (via `serde_yaml`).
+to 9, which drops `ring` 0.16 (RUSTSEC-2025-0009/-0010). In December 2026
+the MSRV went to 1.95 (`parking_lot` 0.13) and `jsonwebtoken` to 12 with the
+AWS-LC backend; the `rust_crypto` backend was not chosen because its `rsa`
+crate carries RUSTSEC-2023-0071. On 2026-12-11 `cargo audit` reports no
+vulnerabilities; its two warnings are `chrono` (RUSTSEC-2026-0543) and
+`unsafe-libyaml` (via `serde_yaml`), both unmaintained.
 
 ## Versioning
 

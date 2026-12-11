@@ -1575,4 +1575,4 @@ Deploy anywhere in 5 minutes.
 **Framework Version**: 5.0.0  
 **Hardware layer**: `iaiso-hw` 0.4.0, formerly `iaiso-arm` (experimental)  
 **Operator Runtime**: 139 skills + 16 personas + 8 agents  
-**Compatibility** (from each package manifest): Python 3.10+, Node.js 20+, .NET 8+, Java 17+, Go 1.22+, PHP 8.2+, Swift 5.9+, Rust 1.88+, Ruby 3.2+, C99 (`iaiso-hw`: GCC or Clang on Linux)
+**Compatibility** (from each package manifest): Python 3.10+, Node.js 20+, .NET 8+, Java 17+, Go 1.26+ (the oldest Go release still supported; go-redis 9.24 needs it), PHP 8.2+, Swift 5.9+, Rust 1.95+ (C compiler for AWS-LC), Ruby 3.2+, C99 (`iaiso-hw`: GCC or Clang on Linux)

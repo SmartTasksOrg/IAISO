@@ -134,8 +134,23 @@ pub struct OidcVerifier {
     jwks: RwLock<Option<Jwks>>,
 }
 
+/// jsonwebtoken 12 picks a crypto backend by itself only when exactly one of its backend features is on. An application
+/// whose other dependencies also enable `jsonwebtoken/rust_crypto` gets both (Cargo merges features), and then every
+/// sign and verify would panic. IAIso is built with AWS-LC, so it installs that provider once, unless the application
+/// has already chosen one. An application that wants a different provider must install it before it creates the
+/// first IAIso issuer or verifier: after that, AWS-LC is installed and a later `install_default` returns `Err`.
+fn ensure_crypto_provider() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        if jsonwebtoken::crypto::CryptoProvider::try_get_default().is_none() {
+            let _ = jsonwebtoken::crypto::aws_lc::DEFAULT_PROVIDER.install_default();
+        }
+    });
+}
+
 impl OidcVerifier {
     pub fn new(cfg: ProviderConfig) -> Self {
+        ensure_crypto_provider();
         Self {
             cfg,
             jwks: RwLock::new(None),
@@ -192,6 +207,13 @@ impl OidcVerifier {
             validation.set_issuer(&[iss]);
         }
         validation.leeway = self.cfg.leeway_seconds;
+        // jsonwebtoken rejects any token with an `aud` claim unless an audience is set (validate_aud defaults to true).
+        // Identity providers always send `aud`: enforce the configured one, or skip the check when none is configured
+        // (as ProviderConfig documents). The manual check below stays as a second guard.
+        match &self.cfg.audience {
+            Some(want) => validation.set_audience(&[want]),
+            None => validation.validate_aud = false,
+        }
 
         let data: TokenData<Value> = decode(token, &key, &validation)
             .map_err(|err| IdentityError::InvalidToken(err.to_string()))?;
@@ -340,6 +362,66 @@ fn _silence_unused() {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn b64url(b: &[u8]) -> String {
+        use base64::Engine;
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
+    }
+
+    /// A verifier with a JWKS for a key generated at run time, and a function that signs claims with it.
+    fn rsa_verifier(audience: Option<&str>) -> (OidcVerifier, impl Fn(serde_json::Value) -> String) {
+        use aws_lc_rs::encoding::{AsDer, Pkcs8V1Der};
+        use aws_lc_rs::rsa::{KeyPair, KeySize, PublicKeyComponents};
+        use aws_lc_rs::signature::KeyPair as _;
+        let kp = KeyPair::generate(KeySize::Rsa2048).unwrap();
+        let comps = PublicKeyComponents::<Vec<u8>>::from(kp.public_key());
+        let der: Pkcs8V1Der = kp.as_der().unwrap();
+        let verifier = OidcVerifier::new(ProviderConfig {
+            issuer: Some("https://idp.example".to_string()),
+            audience: audience.map(str::to_string),
+            ..ProviderConfig::default()
+        });
+        let jwks = json!({"keys": [{"kty": "RSA", "kid": "k1", "n": b64url(&comps.n), "e": b64url(&comps.e)}]});
+        verifier.set_jwks_from_bytes(jwks.to_string().as_bytes()).unwrap();
+        let key = jsonwebtoken::EncodingKey::from_rsa_der(&pkcs8_to_pkcs1(der.as_ref()));
+        let sign = move |claims: serde_json::Value| {
+            let mut h = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::RS256);
+            h.kid = Some("k1".to_string());
+            jsonwebtoken::encode(&h, &claims, &key).unwrap()
+        };
+        (verifier, sign)
+    }
+
+    /// The RSAPrivateKey inside a PKCS#8 PrivateKeyInfo (the OCTET STRING after the algorithm identifier).
+    fn pkcs8_to_pkcs1(p8: &[u8]) -> Vec<u8> {
+        let i = p8.windows(2).position(|w| w == [0x04, 0x82]).expect("PKCS#8 OCTET STRING");
+        let len = ((p8[i + 2] as usize) << 8) | p8[i + 3] as usize;
+        p8[i + 4..i + 4 + len].to_vec()
+    }
+
+    fn claims(aud: &str) -> serde_json::Value {
+        json!({"iss": "https://idp.example", "sub": "alice", "aud": aud, "exp": 4_000_000_000u64, "iat": 1_700_000_000u64})
+    }
+
+    #[test]
+    fn idp_token_with_the_configured_audience_verifies() {
+        // Okta, Auth0 and Azure tokens always carry `aud`; before this fix every one was refused (InvalidAudience)
+        let (v, sign) = rsa_verifier(Some("api://iaiso"));
+        let out = v.verify(&sign(claims("api://iaiso"))).unwrap();
+        assert_eq!(out.get("sub").and_then(|s| s.as_str()), Some("alice"));
+    }
+
+    #[test]
+    fn idp_token_for_another_audience_is_refused() {
+        let (v, sign) = rsa_verifier(Some("api://iaiso"));
+        assert!(v.verify(&sign(claims("api://someone-else"))).is_err());
+    }
+
+    #[test]
+    fn audience_check_off_when_none_configured() {
+        let (v, sign) = rsa_verifier(None);
+        assert!(v.verify(&sign(claims("api://anything"))).is_ok());
+    }
 
     #[test]
     fn derive_direct_claim_string() {
