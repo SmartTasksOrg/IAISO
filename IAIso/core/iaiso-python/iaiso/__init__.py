@@ -1,4 +1,4 @@
-﻿"""IAIso â€” reference SDK for the IAIso bounded-agent-execution framework.
+"""IAIso â€” reference SDK for the IAIso bounded-agent-execution framework.
 
 Public API:
 
