@@ -1,4 +1,4 @@
-"""IAIso — reference SDK for the IAIso bounded-agent-execution framework.
+﻿"""IAIso â€” reference SDK for the IAIso bounded-agent-execution framework.
 
 Public API:
 
@@ -16,7 +16,7 @@ normative interface specifications (pressure math, consent tokens,
 audit events, policy format).
 """
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"
 
 from iaiso.audit import (
     AuditEvent,
