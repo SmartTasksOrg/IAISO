@@ -94,6 +94,8 @@ Repository = "https://github.com/SmartTasksOrg/IAISO"
 Documentation = "https://github.com/SmartTasksOrg/IAISO/tree/main/IAIso/core/iaiso-python/docs"
 Changelog = "https://github.com/SmartTasksOrg/IAISO/blob/main/IAIso/core/iaiso-python/CHANGELOG.md"
 Issues = "https://github.com/SmartTasksOrg/IAISO/issues"
+Funding = "https://smarttasks.cloud/open-source"
+"HITL merch" = "https://smarttasks.cloud/shop"
 
 [tool.setuptools.packages.find]
 include = ["iaiso*"]
