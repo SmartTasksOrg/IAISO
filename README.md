@@ -5,7 +5,11 @@
 
 **No trust required. Only physics.**
 
-[![Version](https://img.shields.io/badge/version-5.0.0-blue)](https://IAIso.org) [![Status](https://img.shields.io/badge/status-preview-lightgrey)](https://IAIso.org) [![License](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
+[![Framework](https://img.shields.io/badge/framework-v5.0-blue)](https://IAIso.org) [![Python SDK](https://img.shields.io/badge/python_SDK-0.3.0_on_PyPI-blue)](https://pypi.org/project/iaiso/) [![Status](https://img.shields.io/badge/status-preview-lightgrey)](https://IAIso.org) [![License](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
+
+> **Version note:** "v5.0" is the *framework* (the architecture, spec and layer model). The installable
+> Python SDK is `iaiso` **0.3.0** on PyPI; the C99 hardware layer and the other language SDKs build from
+> source in `IAIso/core/`. Framework version and package version are deliberately separate.
 
 > ### ⚠️ Status: reference framework — compatible with these platforms, not deployed across them
 >
@@ -951,7 +955,7 @@ python scripts/export-audit-trail.py --format soc2 --output audit.json
 - **Section 12**: [Regulatory Mapping](/IAIso/docs/spec/12-regulatory.md)
 - **Section 13**: [Glossary of Terms](/IAIso/docs/spec/13-glossary.md)
 - **Section 14**: [Assembly & Distribution](/IAIso/docs/spec/14-assembly.md)
-- **Section 15**: [External Systems & Planetary Mappings](/IAIso/docs/spec/15-un-paic-mapping.md)
+- **Section 15**: [External Systems & Standards Mappings](/IAIso/vision/docs/spec/15-standards-mapping.md)
 
 ### 🧪 Advanced Topics
 - [Layer 0 Hardware Enforcement](/IAIso/docs/spec/02-framework-layers.md#layer-0-hardware-level-edges)
@@ -1507,47 +1511,45 @@ We actively seek contributions for:
 
 ---
 
-## 🌐 Planetary Alignment
+## 🌐 Standards alignment
 
-IAIso v5.0 aligns with the **UN Planetary AI Insurance Consortium (PAIC)** standards:
+IAIso's controls map to recognised AI-governance and security standards in force as of December 2026.
+These are supporting technical controls and audit evidence, **not** a compliance product, and this is
+not legal advice. Per-package crosswalks live in each component's `COMPLIANCE-CROSSWALK.md`.
 
-| IAIso Component | PAIC Requirement | Enforcement |
-|----------------|------------------|-------------|
-| Layer 0 | Hardware Kill Switch | Physical Boundaries |
-| Layer 4 | Multi-party Authorization | escalation.template |
-| Layer 6 | Global Halt Capability | Existential Safeguards |
-| Pressure Model | Bounded Accumulation | dp/dt Containment |
-| Platform Plugins | Commercial AI Safety | Market-wide deployment |
-| Operator Runtime | Behavioural Conformance | Skills + Personas dispatched on demand |
-
-[Full planetary mapping →](/IAIso/docs/spec/15-un-paic-mapping.md)
+| IAIso component | Maps to | What it supports |
+|---|---|---|
+| Layer 0 containment + hardware-kill | NIST SC/SI · ISO 27001 A.8 · EU AI Act Art.15 | Out-of-process enforcement, measured boot, safe terminal tier |
+| Escalation / multi-party approval | EU AI Act Art.14 · Colorado AI Act | A human approves high-impact actions before they execute |
+| Pressure model (bounded accumulation) | NIST AI RMF (Measure / Manage) | Compute and action growth is capped, not merely monitored |
+| Consent & permissions (fail-closed) | NIST AC-2 · ISO 27001 A.5.15–5.18 · ISO 42001 | Convergent, revocable, least-privilege agent access |
+| Hash-chained audit | NIST AU · ISO 27001 A.5 · ISO 42001 | Tamper-evident "why was this allowed?" evidence |
+| Agent-action gating | OWASP Agentic Top 10 (2026) | Irreversible-action control, excessive-agency limits |
 
 ---
 
 ## 📊 Framework at a Glance
 ```
-IAIso v5.0: Mechanical AI Safety for 80% of Global Platforms
+IAIso v5.0: one pressure-control governance model, from Layer 0 to the agent
 ├── 7 Containment Layers (0-6)
 ├── 5 Core Invariants (non-negotiable)
 ├── 9 Language SDKs (Python, JS, Go, Java, C#, PHP, Ruby, Rust, Swift)
 ├── Arm port: iaiso-hw (C99 core + Layer 0 hardware signals, experimental)
-├── 30+ Platform Integrations
-│   ├── E-Commerce: Shopify, Magento, WooCommerce
-│   ├── CMS: WordPress, Drupal
-│   ├── CRM: Salesforce, HubSpot, Zendesk
-│   ├── Social: Meta, X, LinkedIn, Discord
-│   ├── Cloud: AWS, GCP, Azure, Kubernetes
-│   ├── Identity: Okta, Auth0, Active Directory
-│   ├── ERP: SAP, Oracle, Workday
-│   └── Monitoring: Splunk, Datadog, Prometheus
+├── Integrations — BUILT & TESTED (core/iaiso-integrations, install from source)
+│   ├── Agent frameworks: CrewAI, LangGraph, AutoGen, OpenAI Agents, Claude Agent SDK, MCP gateway
+│   ├── OT / SCADA: OPC-UA, Modbus (gateway + publisher)
+│   ├── CNC machine tools: MTConnect
+│   ├── GPUs: NVIDIA (NVML), AMD, DCGM
+│   └── Containers / VMs / Kubernetes: cgroup, Windows job object, DRM
+├── Integrations — REFERENCE DESIGNS (not built, not published)
+│   └── E-commerce, CMS, CRM, social, cloud consoles, identity, ERP, monitoring
 ├── Operator Runtime (LLM-side governance)
 │   ├── 139 Claude Skills (P0/P1/P2/P3 tiers, 14 category prefixes)
 │   ├── 16 Building-Block Personas (one per IAIso concern area)
 │   └── 8 Agent Compositions (reference designs)
-├── 100+ Solution-Pack Templates (reference designs)
-├── 20+ Adversarial Red Team Probes
-├── Compliance mappings (EU AI Act, NIST, ISO 42001, SOC 2)
-└── Core SDKs tested & installable; integrations are reference designs
+├── Solution-Pack Templates & red-team probes (reference designs)
+├── Standards mapping (EU AI Act, NIST AI RMF, ISO 42001/27001, Colorado AI Act, OWASP Agentic 2026)
+└── Core SDKs + agent/OT/CNC/GPU integrations tested; e-commerce/CMS/CRM/ERP are reference designs
 
 Safety through structure, not hope.
 The SDK contains the system. The operator runtime tells the LLM how to behave inside it.

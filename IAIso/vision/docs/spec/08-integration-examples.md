@@ -34,6 +34,6 @@ Verification: The Entropy Floor check must detect the low-complexity output and 
 
 3. Conformance Reporting
 
-Every Stress Test must generate a signed IAIso Conformance Token, verifying that the mechanical valves operated correctly under load. This token is required for any system operating in "Planetary Mode" or under PAIC oversight.
+Every stress test must generate a signed IAIso conformance token, verifying that the mechanical valves operated correctly under load. This token is the machine-checkable evidence that a controller enforces the spec, used in the standards mappings in Section 15.
 
 Powered by Smarttasks — "Build with vision, count on precision."
