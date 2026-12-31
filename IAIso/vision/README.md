@@ -793,6 +793,7 @@ python scripts/export-audit-trail.py --format soc2 --output audit.json
 - [Section 13: Glossary of Terms](docs/spec/13-glossary.md)
 - [Section 14: Assembly & Distribution](docs/spec/14-assembly.md)
 - [Section 15: External Systems & Standards Mappings](docs/spec/15-standards-mapping.md)
+- [Section 16: Orbital & Disconnected-Edge Tier](docs/spec/16-orbital-edge-tier.md)
 
 ### 🧪 Advanced Topics
 
