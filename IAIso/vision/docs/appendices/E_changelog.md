@@ -10,11 +10,11 @@ Infrastructure: Introduced machine-readable .template files as enforceable contr
 
 Enterprise: Added Section 15 (External Systems) for Okta, Splunk, SAP, and Kubernetes integration.
 
-Planetary: Established full alignment with the Planetary AI Insurance Consortium (PAIC) standards.
+Standards: mapped IAIso's controls to NIST, ISO 42001/27001, the EU AI Act and OWASP Agentic (Section 15). (Retraction: early v5.0 drafts claimed alignment with a "Planetary AI Insurance Consortium (PAIC)." No such body exists; the claim has been removed.)
 
 Version 4.3.2 (September 2025)
 
-Introduced "Planetary Mode" for global risk assessment.
+Introduced a "Planetary Mode" concept for global risk assessment. (Retraction: this was aspirational framing tied to the non-existent PAIC and is no longer part of the framework.)
 
 Standardized the 7-Layer hierarchy.
 

@@ -792,7 +792,8 @@ python scripts/export-audit-trail.py --format soc2 --output audit.json
 - [Section 12: Regulatory Mapping](docs/spec/12-regulatory.md)
 - [Section 13: Glossary of Terms](docs/spec/13-glossary.md)
 - [Section 14: Assembly & Distribution](docs/spec/14-assembly.md)
-- [Section 15: External Systems & Planetary Mappings](docs/spec/15-un-paic-mapping.md)
+- [Section 15: External Systems & Standards Mappings](docs/spec/15-standards-mapping.md)
+- [Section 16: Orbital & Disconnected-Edge Tier](docs/spec/16-orbital-edge-tier.md)
 
 ### 🧪 Advanced Topics
 
@@ -1212,20 +1213,20 @@ family; see [`skills`](../skills/INDEX.md).
 
 ---
 
-## 🌐 Planetary Alignment
+## 🌐 Standards alignment
 
-IAIso v5.0 aligns with the UN Planetary AI Insurance Consortium (PAIC)
-reference framework:
+IAIso's controls map to recognised AI-governance and security standards in force as of December
+2026 — supporting technical controls and audit evidence, **not** a compliance product, and not legal
+advice. Per-component crosswalks live in each package's `COMPLIANCE-CROSSWALK.md`.
 
-| IAIso Component | PAIC Requirement | Reference Mechanism |
+| IAIso component | Maps to | What it supports |
 |---|---|---|
-| Layer 0 | Hardware Kill Switch | Physical boundaries |
-| Layer 4 | Multi-party Authorization | `escalation.template` |
-| Layer 6 | Global Halt Capability | Existential safeguards |
-| Pressure Model | Bounded Accumulation | `dp/dt` containment |
-| Platform Plugins | Commercial AI Safety | Market-wide reference designs |
-
-[Full planetary mapping →](docs/spec/15-un-paic-mapping.md)
+| Layer 0 containment + hardware-kill | NIST SC/SI · ISO 27001 A.8 · EU AI Act Art.15 | Out-of-process enforcement, measured boot, safe terminal tier |
+| Escalation / multi-party approval | EU AI Act Art.14 · Colorado AI Act | A human approves high-impact actions before they execute |
+| Pressure model (bounded accumulation) | NIST AI RMF (Measure / Manage) | Compute and action growth is capped, not merely monitored |
+| Consent & permissions (fail-closed) | NIST AC-2 · ISO 27001 A.5.15–5.18 · ISO 42001 | Convergent, revocable, least-privilege agent access |
+| Hash-chained audit | NIST AU · ISO 27001 A.5 · ISO 42001 | Tamper-evident "why was this allowed?" evidence |
+| Agent-action gating | OWASP Agentic Top 10 (2026) | Irreversible-action control, excessive-agency limits |
 
 ---
 
