@@ -22,7 +22,7 @@ public final class PressureEngine: @unchecked Sendable {
     // Mutable state — guarded by `lock`.
     private var _pressure: Double = 0
     private var _stepCount: Int64 = 0
-    private var _lifecycle: Lifecycle = .init
+    private var _lifecycle: Lifecycle = .`init`
     private var _lastStepAt: Double
 
     public init(config: PressureConfig, options: EngineOptions) throws {
@@ -136,7 +136,7 @@ public final class PressureEngine: @unchecked Sendable {
         _pressure = 0
         _stepCount = 0
         _lastStepAt = clock.now()
-        _lifecycle = .init
+        _lifecycle = .`init`
         let snap = PressureSnapshot(
             pressure: _pressure, step: _stepCount,
             lifecycle: _lifecycle, lastStepAt: _lastStepAt)
