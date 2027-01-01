@@ -40,7 +40,7 @@ httpx2==2.18.1
 httpx==0.28.1
 huggingface_hub==2.6.0
 hyperframe==6.1.0
-iaiso==0.4.1
+iaiso==0.4.2
 idna==3.21
 iniconfig==2.3.1
 instructor==1.15.4

@@ -1010,7 +1010,7 @@ needs from:
 
 - ✓ Custom pressure-model calibration for your domain
 - ✓ Dedicated solution pack development (100+ existing reference packs)
-- ✓ 24/7 incident response support
+- ✓ Support by email: support@iaiso.org
 - ✓ Compliance audit assistance (SOC 2, FedRAMP, GDPR, HIPAA)
 - ✓ Multi-region deployment with geo-distribution
 - ✓ Hardware-anchored integration (Intel, AMD, NVIDIA, ARM Layer 0 reference designs)

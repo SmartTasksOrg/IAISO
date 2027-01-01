@@ -9,7 +9,7 @@ explains *why* the boundaries fall where they do — but the boundaries are
 stated first, plainly, and without reframing.
 
 - **Framework:** IAIso 5.0
-- **SDK:** 0.2.0
+- **SDK:** 0.4.2
 - **Status:** beta
 
 ---
@@ -35,8 +35,9 @@ of in-process enforcement that survives an in-process adversary.
 If your threat model includes an adversarial agent, IAIso's thresholds
 must be bound to an out-of-process anchor: seccomp, a separate UID, a
 container, a gVisor/Firecracker sandbox, a VM, or a hypervisor FLOP cap.
-The framework calls this Layer 0. IAIso does not implement Layer 0; it
-integrates with it. Deploying IAIso alone against an adversarial agent
+The framework calls this Layer 0. The core SDK does not implement Layer 0 itself; it
+integrates with an out-of-process anchor — now including the experimental `iaiso-hw`
+hardware layer and `iaiso-layer0-governor`. Deploying IAIso alone against an adversarial agent
 is a configuration error, not a partial defense.
 
 ---
@@ -294,9 +295,8 @@ as the thing on the other end of it.
 ## 10. Operational support model
 
 - **Issue tracking and community support:** GitHub Issues and Discussions.
-- **Enterprise support:** commercial arrangements for 24/7 response,
-  dedicated integration support, and compliance-audit assistance are
-  available through `enterprise@iaiso.org`.
+- **Enterprise support:** there is no paid or round-the-clock support tier yet. For
+  enterprise enquiries, email `support@iaiso.org`.
 - **Deployment readiness:** calibrate thresholds, measure behavior, and
   run shadow/canary rollouts before placing the SDK in the enforcement
   path of a regulated workflow. See
