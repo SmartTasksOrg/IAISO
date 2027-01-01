@@ -23,6 +23,7 @@ from iaiso.conformance import (
     run_consent_vectors,
     run_events_vectors,
     run_policy_vectors,
+    run_gauge_vectors,
     run_pressure_vectors,
 )
 
@@ -36,6 +37,7 @@ _PRESSURE_RESULTS = run_pressure_vectors(SPEC_ROOT)
 _CONSENT_RESULTS = run_consent_vectors(SPEC_ROOT)
 _EVENTS_RESULTS = run_events_vectors(SPEC_ROOT)
 _POLICY_RESULTS = run_policy_vectors(SPEC_ROOT)
+_GAUGE_RESULTS = run_gauge_vectors(SPEC_ROOT)
 
 
 def _ids(results: list[VectorResult]) -> list[str]:
@@ -62,10 +64,16 @@ def test_policy_vector(result: VectorResult) -> None:
     assert result.passed, result.message
 
 
+@pytest.mark.parametrize("result", _GAUGE_RESULTS, ids=_ids(_GAUGE_RESULTS))
+def test_gauge_vector(result: VectorResult) -> None:
+    assert result.passed, result.message
+
+
+# Bumped 1.1 -> 1.2 when spec/gauge (IAIso Pressure Gauge 1.0, battle 4) landed; additive, so MINOR.
 # Bumped 1.0 -> 1.1 when `enforcement_mode` and its five policy vectors landed.
 # Additive change, so MINOR per spec/README.md. Pinned deliberately: a silent
 # spec drift is exactly what this test exists to catch.
-SPEC_VERSION = "1.1"
+SPEC_VERSION = "1.2"
 
 
 def test_spec_has_version_file() -> None:

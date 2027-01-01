@@ -98,6 +98,71 @@ def load_vectors(spec_root: Path, section: str,
         return json.load(f)
 
 
+# --- Gauge vectors (IAIso Pressure Gauge 1.0, spec/gauge) ---
+
+def _gauge_mismatch(got: Any, want: Any, tol: float, path: str = "") -> str | None:
+    """First difference between a result and its expectation, numbers within tol; None when equal."""
+    if isinstance(want, bool) or want is None or isinstance(want, str):
+        return None if got == want else f"{path or 'value'}: got {got!r}, want {want!r}"
+    if isinstance(want, (int, float)):
+        if isinstance(got, bool) or not isinstance(got, (int, float)) or abs(got - want) > tol:
+            return f"{path or 'value'}: got {got!r}, want {want!r}"
+        return None
+    if isinstance(want, list):
+        if not isinstance(got, list) or len(got) != len(want):
+            return f"{path}: got {got!r}, want {want!r}"
+        for i, (g, w) in enumerate(zip(got, want)):
+            m = _gauge_mismatch(g, w, tol, f"{path}[{i}]")
+            if m:
+                return m
+        return None
+    if isinstance(want, dict):
+        if not isinstance(got, dict) or set(got) != set(want):
+            return f"{path}: keys {sorted(got) if isinstance(got, dict) else got!r}, want {sorted(want)}"
+        for k in want:
+            m = _gauge_mismatch(got[k], want[k], tol, f"{path}.{k}" if path else k)
+            if m:
+                return m
+        return None
+    return f"{path}: unsupported expectation {want!r}"
+
+
+def run_gauge_vectors(spec_root: Path) -> list[VectorResult]:
+    """Run every spec/gauge vector against `iaiso.gauge` (evaluate, config_error, aggregate)."""
+    from iaiso.gauge import GaugeConfigError, aggregate, evaluate
+
+    data = load_vectors(spec_root, "gauge")
+    tol = float(data.get("tolerance", 1e-9))
+    results: list[VectorResult] = []
+    for vec in data["vectors"]:
+        name, kind = vec["name"], vec["kind"]
+        try:
+            if kind == "evaluate":
+                msg = _gauge_mismatch(evaluate(vec["config"], vec["signals"]), vec["expect"], tol)
+            elif kind == "config_error":
+                try:
+                    evaluate(vec["config"], vec["signals"])
+                    msg = "config was accepted, expected config_error"
+                except GaugeConfigError:
+                    msg = None
+            elif kind == "aggregate":
+                args = (vec["readings"],) + ((vec["threshold"],) if "threshold" in vec else ())
+                if vec.get("expect_error"):
+                    try:
+                        aggregate(*args)
+                        msg = "aggregate succeeded, expected an error"
+                    except ValueError:
+                        msg = None
+                else:
+                    msg = _gauge_mismatch(aggregate(*args), vec["expect"], tol)
+            else:
+                msg = f"unknown vector kind {kind!r}"
+        except Exception as exc:  # noqa: BLE001
+            msg = f"runner exception: {type(exc).__name__}: {exc}"
+        results.append(VectorResult(section="gauge", name=name, passed=msg is None, message=msg or ""))
+    return results
+
+
 # --- Pressure vectors ---
 
 def run_pressure_vectors(spec_root: Path,

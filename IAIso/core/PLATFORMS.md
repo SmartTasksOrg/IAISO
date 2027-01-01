@@ -10,14 +10,18 @@ hardware layer is [`iaiso-hw`](iaiso-hw/) (C99; renamed from `iaiso-arm` in 0.4.
 
 | Platform | Code | Tested in public CI | Measured on real hardware | Guide |
 |---|---|---|---|---|
-| Arm (Raspberry Pi 3, 4, 5) | `iaiso-hw/src/arch/arm`, `src/os/linux` | native Arm runner and QEMU: 107/107 | yes: three boards, PMU counters measured | [ARM.md](iaiso-hw/docs/platforms/ARM.md) |
+| Arm (Raspberry Pi 3, 4, 5) | `iaiso-hw/src/arch/arm`, `src/os/linux` | native Arm runner and QEMU: every spec vector (175 since battle 4) | yes: three boards, PMU counters measured | [ARM.md](iaiso-hw/docs/platforms/ARM.md) |
 | Arm server (Neoverse, MPAM, CCA) | same | designed, not run | no | [ARM.md](iaiso-hw/docs/platforms/ARM.md) |
-| x86 Linux (Intel, AMD) | `iaiso-hw/src/arch/x86`, `src/os/linux` | x86_64: 107/107, sanitizers, fuzzing | not on a physical host yet (signed run in a KVM guest) | [X86.md](iaiso-hw/docs/platforms/X86.md) |
-| Windows x86_64 | `iaiso-hw/src/os/windows` | Visual Studio: 107/107; kit cross-built | yes: one manual run, Threadripper 3970X | [WINDOWS.md](iaiso-hw/docs/platforms/WINDOWS.md) |
+| x86 Linux (Intel, AMD) | `iaiso-hw/src/arch/x86`, `src/os/linux` | x86_64: every spec vector (175), sanitizers, fuzzing | not on a physical host yet (signed run in a KVM guest) | [X86.md](iaiso-hw/docs/platforms/X86.md) |
+| Windows x86_64 | `iaiso-hw/src/os/windows` | Visual Studio: every spec vector; kit cross-built | yes: one manual run, Threadripper 3970X | [WINDOWS.md](iaiso-hw/docs/platforms/WINDOWS.md) |
 | NVIDIA GPUs | `iaiso-hw/src/gpu/nvidia`, `iaiso_integrations/gpu/nvidia` | stub library and simulated cards | yes: one GPU on the Threadripper, energy measured | [NVIDIA.md](iaiso-hw/docs/platforms/NVIDIA.md) |
 | AMD GPUs | `iaiso-hw/src/gpu/amd`, `iaiso_integrations/gpu/amd` | stub library | no | [AMD.md](iaiso-hw/docs/platforms/AMD.md) |
 | Containers, VMs, Kubernetes | `iaiso_integrations/containment` | fixtures (live reads in a KVM guest during battle 3, outside CI) | no | [CONTAINERS.md](iaiso-integrations/docs/CONTAINERS.md) |
 | Local model servers (vLLM, llama.cpp) | `iaiso_integrations/inference` | recorded metrics | no | [GPU.md](iaiso-integrations/docs/GPU.md#inference-servers) |
+| Broadcom SoCs (Raspberry Pi), broadband, set-top: Pressure Gauge | `iaiso_integrations/gauge/broadcom/soc.py`, `gauge/linux.py` | injected mailbox, fake trees | not yet (live check pending on the Pi boards) | [GAUGE.md](iaiso-integrations/docs/GAUGE.md) |
+| Broadcom switches (SAI / SONiC): Pressure Gauge | `iaiso_integrations/gauge/broadcom/switch.py` | public SONiC sample databases | no | [GAUGE.md](iaiso-integrations/docs/GAUGE.md) |
+| NICs, PCIe, MegaRAID, Emulex: Pressure Gauge | `iaiso_integrations/gauge/broadcom/io.py` | ABI formats, public storcli fixture, fake trees | no | [GAUGE.md](iaiso-integrations/docs/GAUGE.md) |
+| AI accelerators (contract), vSphere: Pressure Gauge | `iaiso_integrations/gauge/accelerator.py`, `gauge/vmware.py` | simulated GPUs, govmomi-shaped samples | no | [GAUGE.md](iaiso-integrations/docs/GAUGE.md) |
 
 ## Measurements from real hardware
 
@@ -46,7 +50,7 @@ provider.
 
 | Component | Version | Where | Tested |
 |---|---|---|---|
-| Specification | 1.1 (with 2.0 pressure vectors) | [`spec/`](spec/) | 107 vectors |
+| Specification | 1.2 (with 2.0 pressure vectors and the Pressure Gauge 1.0) | [`spec/`](spec/) | 175 vectors (107 + 68 gauge) |
 | `iaiso` (Python SDK) | 0.4.1 | [PyPI](https://pypi.org/project/iaiso/) | CI job `Python (2.0 + hostile vectors, fuzz, proxy, mutation)` |
 | `iaiso-hw` (C99 hardware layer) | 0.4.0 | source | CI jobs `iaiso-hw (…)` on x86_64, native Arm, QEMU, Windows |
 | `iaiso-integrations` | 0.3.0 | source | CI jobs `iaiso-integrations (main)` and `(crewai)` |

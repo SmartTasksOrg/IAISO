@@ -13,7 +13,7 @@ set(IAISO_SPEC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../spec" CACHE PATH "Directory w
 
 set(IAISO_SRC
     src/core/json.c src/core/crypto.c src/core/pressure.c src/core/consent.c src/core/policy.c
-    src/core/governor.c src/core/profile.c src/core/capi.c src/core/hw_core.c src/core/hw_trace.c src/core/hw_combo.c
+    src/core/governor.c src/core/profile.c src/core/capi.c src/core/hw_core.c src/core/hw_trace.c src/core/hw_combo.c src/core/gauge.c
     src/arch/arm/arm_cpu.c src/arch/arm/attest_cca.c src/arch/x86/x86_cpu.c src/arch/x86/rapl.c
     src/os/linux/perf.c src/os/linux/resctrl.c src/os/linux/hwmon.c
     src/os/windows/wincycles.c src/os/windows/emi.c src/os/windows/emi_parse.c src/os/windows/win_trust.c

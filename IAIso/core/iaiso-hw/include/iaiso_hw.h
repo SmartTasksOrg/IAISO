@@ -320,6 +320,17 @@ int iaiso_config_canonical(const iaiso_config *c, const char *profile_id, char *
  * no TSM provider exists (not a realm, or not Linux). Never fabricates a token. */
 long iaiso_attest_tsm_report(const uint8_t challenge[64], uint8_t *token, size_t token_len, char err[IAISO_ERR_LEN]);
 
+/* ------------------------------------------------------------------ IAIso Pressure Gauge 1.0 (battle 4) */
+
+/* spec/gauge/README.md, JSON in and out (the spec's wire format). Read-only: never changes the pressure engine.
+ * evaluate: reading = {"config": {...}, "signals": [...]} -> GaugeResult JSON in out.
+ *   Returns 0 ok, 1 config error (the config breaks spec §1.1; nothing evaluated; err says why), -1 other error
+ *   (not JSON, more than 4096 signals, out of memory, out too small).
+ * aggregate: {"readings": [{"gauge": g, "provenance": p|null}, ...], "threshold": t (optional)} -> summary JSON
+ *   {n, max, mean, p95, count_at_or_above, provenance} (spec §5). Returns 0 ok, -1 error (err says why). */
+int iaiso_gauge_evaluate_json(const char *reading, size_t len, char *out, size_t out_len, char err[IAISO_ERR_LEN]);
+int iaiso_gauge_aggregate_json(const char *in, size_t len, char *out, size_t out_len, char err[IAISO_ERR_LEN]);
+
 /* ------------------------------------------------------------------ profiles (organisation / jurisdiction) */
 
 /* Tighten-only composition: out = base tightened by each overlay (min thresholds, max coefficients,

@@ -81,6 +81,7 @@ dev = [
     "opentelemetry-api>=1.20",
     "opentelemetry-sdk>=1.20",
     "PyYAML>=6.0",
+    "jsonschema>=4.18",      # spec/gauge reading schema test (battle 4)
     "hypothesis>=6.100",     # tests/test_fuzz.py
     "mutmut>=3.0",           # [tool.mutmut]; tools/mutation_smoke.py needs only pytest
 ]

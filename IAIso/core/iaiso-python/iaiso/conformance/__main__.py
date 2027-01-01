@@ -20,6 +20,7 @@ from iaiso.conformance import (
     _silence_boot_warnings,
     run_consent_vectors,
     run_events_vectors,
+    run_gauge_vectors,
     run_policy_vectors,
     run_hostile_vectors,
     run_pressure_v2_vectors,
@@ -37,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Path to the spec/ directory containing vector files. Default: ./spec",
     )
     parser.add_argument(
-        "--section", choices=("pressure", "pressure-v2", "hostile", "consent", "events", "policy", "all"),
+        "--section", choices=("pressure", "pressure-v2", "hostile", "consent", "events", "policy", "gauge", "all"),
         default="all",
         help="Run only one subsystem's vectors. Default: all.",
     )
@@ -59,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         "consent": run_consent_vectors,
         "events": run_events_vectors,
         "policy": run_policy_vectors,
+        "gauge": run_gauge_vectors,
     }
 
     if args.section != "all":

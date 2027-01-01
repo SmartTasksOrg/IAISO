@@ -1,7 +1,7 @@
 /* iaiso-hw conformance runner: runs every vector in spec/ against the C core.
  *   conformance <spec_dir> [--json out.json]
  * Sections: pressure (vectors.json, 1.x semantics), pressure-v2 (vectors-2.json, 2.0 semantics), hostile,
- * events, consent, policy. Exit 0 only when every vector passes. SPDX-License-Identifier: Apache-2.0 */
+ * events, consent, policy, gauge (IAIso Pressure Gauge 1.0, battle 4). Exit 0 only when every vector passes. SPDX-License-Identifier: Apache-2.0 */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -488,6 +488,55 @@ static void run_policy(const char *spec) {
 
 /* ------------------------------------------------------------------ main */
 
+/* battle 4: spec/gauge/vectors.json through iaiso_gauge_evaluate_json / iaiso_gauge_aggregate_json */
+static void run_gauge(const char *spec) {
+    char path[1024], err[IAISO_ERR_LEN], pe[IAISO_ERR_LEN];
+    snprintf(path, sizeof path, "%s/gauge/vectors.json", spec);
+    size_t len;
+    char *txt = slurp(path, &len);
+    if (!txt) { rec("gauge", "load", 0, "cannot read gauge/vectors.json"); return; }
+    jarena a = {0};
+    jv *doc = json_parse(&a, txt, len, pe, sizeof pe);
+    const jv *vs = doc ? json_get(doc, "vectors") : NULL;
+    if (!vs || vs->t != J_ARR) { rec("gauge", "load", 0, pe); free(txt); json_free(&a); return; }
+    const jv *tolv = json_get(doc, "tolerance");
+    double tol = tolv && tolv->t == J_NUM ? tolv->n : 1e-9;
+    static char in[1 << 20], out[1 << 20];
+    for (int i = 0; i < vs->len; i++) {
+        const jv *v = &vs->kids[i];
+        const jv *name = json_get(v, "name"), *kind = json_get(v, "kind");
+        const char *nm = name && name->t == J_STR ? name->s : "?";
+        const char *k = kind && kind->t == J_STR ? kind->s : "";
+        size_t pos = 0;
+        int rc;
+        char msg[200] = "";
+        if (!strcmp(k, "evaluate") || !strcmp(k, "config_error")) {
+            if (jw_raw(in, sizeof in, &pos, "{\"config\":") || jw_value(in, sizeof in, &pos, json_get(v, "config"))
+                || jw_raw(in, sizeof in, &pos, ",\"signals\":") || jw_value(in, sizeof in, &pos, json_get(v, "signals"))
+                || jw_raw(in, sizeof in, &pos, "}")) { rec("gauge", nm, 0, "vector too large"); continue; }
+            rc = iaiso_gauge_evaluate_json(in, pos, out, sizeof out, err);
+            if (!strcmp(k, "config_error")) { rec("gauge", nm, rc == 1, rc == 1 ? "" : "config accepted, expected config_error"); continue; }
+        } else if (!strcmp(k, "aggregate")) {
+            const jv *th = json_get(v, "threshold");
+            if (jw_raw(in, sizeof in, &pos, "{\"readings\":") || jw_value(in, sizeof in, &pos, json_get(v, "readings"))
+                || (th && (jw_raw(in, sizeof in, &pos, ",\"threshold\":") || jw_value(in, sizeof in, &pos, th)))
+                || jw_raw(in, sizeof in, &pos, "}")) { rec("gauge", nm, 0, "vector too large"); continue; }
+            rc = iaiso_gauge_aggregate_json(in, pos, out, sizeof out, err);
+            const jv *ee = json_get(v, "expect_error");
+            if (ee && ee->t == J_BOOL && ee->b) { rec("gauge", nm, rc != 0, rc != 0 ? "" : "aggregate succeeded, expected an error"); continue; }
+        } else { rec("gauge", nm, 0, "unknown vector kind"); continue; }
+        if (rc != 0) { snprintf(msg, sizeof msg, "rc %d: %s", rc, err); rec("gauge", nm, 0, msg); continue; }
+        jarena b = {0};
+        jv *got = json_parse(&b, out, strlen(out), pe, sizeof pe);
+        int ok = got && json_equal(got, json_get(v, "expect"), tol) && json_equal(json_get(v, "expect"), got, tol);
+        if (!ok) snprintf(msg, sizeof msg, "got %.180s", out);
+        rec("gauge", nm, ok, msg);
+        json_free(&b);
+    }
+    free(txt);
+    json_free(&a);
+}
+
 int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: %s <spec_dir> [--json out.json]\n", argv[0]); return 2; }
     const char *spec = argv[1], *jout = (argc >= 4 && !strcmp(argv[2], "--json")) ? argv[3] : NULL;
@@ -497,9 +546,10 @@ int main(int argc, char **argv) {
     run_events(spec);
     run_consent(spec);
     run_policy(spec);
-    const char *secs[] = {"pressure", "pressure-v2", "hostile", "events", "consent", "policy"};
+    run_gauge(spec);
+    const char *secs[] = {"pressure", "pressure-v2", "hostile", "events", "consent", "policy", "gauge"};
     int total = 0, passed = 0;
-    for (int s = 0; s < 6; s++) {
+    for (int s = 0; s < 7; s++) {
         int n = 0, p = 0;
         for (int i = 0; i < NR; i++) if (!strcmp(R[i].section, secs[s])) { n++; p += R[i].pass; }
         printf("%-12s %3d/%-3d\n", secs[s], p, n);

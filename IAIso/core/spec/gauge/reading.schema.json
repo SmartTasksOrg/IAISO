@@ -1,0 +1,244 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://iaiso.org/spec/gauge/reading.schema.json",
+ "title": "IAIso Pressure Gauge 1.0 reading",
+ "description": "A well-formed reading: a GaugeConfig and its signals (spec/gauge/README.md \u00a71-\u00a72). Readings that break this schema are still evaluated: the offending signals are invalid and fail closed (\u00a73).",
+ "type": "object",
+ "required": [
+  "config",
+  "signals"
+ ],
+ "properties": {
+  "config": {
+   "type": "object",
+   "required": [
+    "now"
+   ],
+   "properties": {
+    "now": {
+     "type": "number"
+    },
+    "max_age": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "future_skew": {
+     "type": "number",
+     "minimum": 0
+    },
+    "fail_policy": {
+     "enum": [
+      "fail_closed",
+      "exclude"
+     ]
+    },
+    "required": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^#\\u0000][^\\u0000]*$"
+     }
+    },
+    "elevated_threshold": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "escalation_threshold": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    }
+   }
+  },
+  "signals": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/signal"
+   }
+  }
+ },
+ "$defs": {
+  "counter": {
+   "oneOf": [
+    {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 9007199254740991
+    },
+    {
+     "type": "string",
+     "pattern": "^[0-9]{1,20}$"
+    }
+   ]
+  },
+  "common": {
+   "type": "object",
+   "required": [
+    "id",
+    "class"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 128
+    },
+    "class": {
+     "enum": [
+      "occupancy",
+      "rate",
+      "state",
+      "work",
+      "metadata"
+     ]
+    },
+    "provenance": {
+     "enum": [
+      "measured",
+      "simulated",
+      "replayed",
+      "emulated"
+     ]
+    },
+    "ts": {
+     "type": "number"
+    },
+    "weight": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "max_age": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "source": {
+     "type": "string"
+    },
+    "layer": {
+     "type": "string"
+    },
+    "unit": {
+     "type": "string"
+    }
+   }
+  },
+  "signal": {
+   "allOf": [
+    {
+     "$ref": "#/$defs/common"
+    }
+   ],
+   "oneOf": [
+    {
+     "properties": {
+      "class": {
+       "const": "occupancy"
+      },
+      "value": {
+       "type": "number",
+       "minimum": 0
+      },
+      "capacity": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "low": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "high": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "read_semantics": {
+       "enum": [
+        "instantaneous",
+        "periodic_watermark",
+        "persistent_watermark"
+       ]
+      }
+     },
+     "required": [
+      "provenance",
+      "ts",
+      "value",
+      "capacity"
+     ]
+    },
+    {
+     "properties": {
+      "class": {
+       "const": "rate"
+      },
+      "count": {
+       "$ref": "#/$defs/counter"
+      },
+      "prev_count": {
+       "$ref": "#/$defs/counter"
+      },
+      "prev_ts": {
+       "type": "number"
+      },
+      "width": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 64
+      },
+      "scale": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      }
+     },
+     "required": [
+      "provenance",
+      "ts",
+      "count",
+      "prev_count",
+      "prev_ts",
+      "scale"
+     ]
+    },
+    {
+     "properties": {
+      "class": {
+       "const": "state"
+      },
+      "value": {
+       "type": "string"
+      },
+      "states": {
+       "type": "object",
+       "minProperties": 1,
+       "additionalProperties": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       }
+      }
+     },
+     "required": [
+      "provenance",
+      "ts",
+      "value"
+     ]
+    },
+    {
+     "properties": {
+      "class": {
+       "enum": [
+        "work",
+        "metadata"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ }
+}

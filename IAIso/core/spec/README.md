@@ -20,6 +20,7 @@ disagree, `spec/` wins and `docs/spec/` is a bug.
 | Audit events   | [`events/README.md`](events/README.md)    | `events/vectors.json`     |
 | Policy files   | [`policy/README.md`](policy/README.md)    | `policy/vectors.json`     |
 | Coordinator    | [`coordinator/README.md`](coordinator/README.md) | (Redis keyspace)   |
+| Pressure gauge | [`gauge/README.md`](gauge/README.md) (IPG 1.0) | `gauge/vectors.json` |
 
 Each subsystem ships:
 

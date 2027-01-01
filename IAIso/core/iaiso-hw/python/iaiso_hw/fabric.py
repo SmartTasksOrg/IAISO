@@ -52,9 +52,23 @@ def platform_posture(probe: dict | None = None, gpu_probe: dict | None = None, f
             "measured_energy_sources": measured_energy}
 
 
+_GAUGE_BANDS = ("nominal", "elevated", "high")
+_GAUGE_PROVENANCE = ("measured", "simulated", "replayed", "emulated", None)
+
+
+def gauge_posture(result: dict) -> dict:
+    """B4-X-D05 (battle 4 round 6): the node's IAIso Pressure Gauge result (spec/gauge, iaiso.gauge.evaluate) reduced to
+    what other fabric nodes need: value, band, provenance, dominant signal. Descriptive only: never attestation."""
+    g, band, prov, dom = result.get("gauge"), result.get("band"), result.get("provenance"), result.get("dominant")
+    if not (isinstance(g, (int, float)) and not isinstance(g, bool) and 0 <= g <= 1) or band not in _GAUGE_BANDS \
+            or prov not in _GAUGE_PROVENANCE or not (dom is None or (isinstance(dom, str) and len(dom) <= 128)):
+        raise ValueError("not an IAIso Pressure Gauge result")
+    return {"spec": "IPG/1.0", "value": float(g), "band": band, "provenance": prov, "dominant": dom}
+
+
 def fingerprint(*, governor, node_id: str, address: str, nonce: bytes = b"", token_challenge: bytes | None = None,
                 token_sha256: str = "", profile_id: str | None = None, jurisdiction: dict | None = None,
-                timeout_ms: int = 30000, platform: dict | None = None) -> dict:
+                timeout_ms: int = 30000, platform: dict | None = None, gauge: dict | None = None) -> dict:
     """Everything that decides attestation comes from the Governor itself (ARM-D10): its provider kind, its config
     in force and its canonical text. Nothing the caller asserts can raise hardware_attested."""
     logical = governor.config
@@ -82,4 +96,7 @@ def fingerprint(*, governor, node_id: str, address: str, nonce: bytes = b"", tok
     fp["iaiso"]["enforced_layers"] = ([0] if attested else []) + layers
     fp["iaiso"]["layer0_caps"] = {"timeout_ms": timeout_ms, "hardware_attested": bool(attested)}
     fp["iaiso"]["consent"] = {"issuer": "iaiso", "algo": "HS256", "scope_required": True}
+    if gauge is not None:   # B4-X-D05: a gauge result or its posture; cannot touch attestation, set above
+        fp["iaiso"]["gauge"] = gauge_posture(gauge) if "gauge" in gauge else gauge_posture(
+            {"gauge": gauge.get("value"), "band": gauge.get("band"), "provenance": gauge.get("provenance"), "dominant": gauge.get("dominant")})
     return fp
