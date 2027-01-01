@@ -1,4 +1,29 @@
 # IAIso Framework v5.0
+
+<!-- smarttasks-stackmap -->
+## ðŸ§± Where this fits in the stack
+
+Position of **IAISO** in the SmartTasks / IAIso dependency graph, derived from the repos' own manifests. Full map: [dependency & link matrix](https://github.com/SmartTasksOrg/IAISO/blob/main/IAIso/DEPENDENCY_MATRIX.md).
+
+**Supporting repos it depends on (upstream):** [sf-smartagency](https://github.com/SmartTasksOrg/sf-smartagency), [sf-smartfabric](https://github.com/SmartTasksOrg/sf-smartfabric), [sf-smartgate](https://github.com/SmartTasksOrg/sf-smartgate)
+
+**Dependent repos that build on it (downstream):** [iaiso-governor](https://github.com/SmartTasksOrg/iaiso-governor), [iaiso-integrations](https://github.com/SmartTasksOrg/iaiso-integrations), [iaiso-layer0-governor](https://github.com/SmartTasksOrg/iaiso-layer0-governor), [sf-smartfallback](https://github.com/SmartTasksOrg/sf-smartfallback), [sf-smarthardwareguard](https://github.com/SmartTasksOrg/sf-smarthardwareguard)
+
+```mermaid
+flowchart TD
+  sf_smartagency([sf-smartagency]) --> IAISO
+  sf_smartfabric([sf-smartfabric]) --> IAISO
+  sf_smartgate([sf-smartgate]) --> IAISO
+  IAISO([IAISO]):::self
+  IAISO --> iaiso_governor([iaiso-governor])
+  IAISO --> iaiso_integrations([iaiso-integrations])
+  IAISO --> iaiso_layer0_governor([iaiso-layer0-governor])
+  IAISO --> sf_smartfallback([sf-smartfallback])
+  IAISO --> sf_smarthardwareguard([sf-smarthardwareguard])
+  classDef self fill:#0b6,stroke:#073,color:#fff;
+```
+<!-- /smarttasks-stackmap -->
+
 ## Mechanical AI Safety Through Pressure-Control Governance
 
 **Stop AI overreach before it happens.** IAIso treats AI systems like high-pressure engines—measuring compute accumulation and enforcing automatic safety releases when thresholds are breached.
