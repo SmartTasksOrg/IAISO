@@ -1,11 +1,49 @@
 # IAIso Framework v5.0
+
+<!-- smarttasks-finder -->
+## 🧭 Which problem are you solving? — SmartTasks / IAIso system finder
+
+SmartTasks / IAIso is a family of open-source **AI governance and safety** tools: they sit between your AI agents, LLMs
+and the systems they touch, and enforce limits, consent, audit and human approval. If you arrived here from any of the
+situations below, this table points you at the system that addresses it. Everything is Apache-2.0 and installable from
+source; the Python pieces publish to PyPI.
+
+**Are you dealing with any of these?**
+
+| If you're seeing / worried about… (AI · IT · infrastructure · security · OT) | The system that addresses it |
+|---|---|
+| **Runaway AI agents**, agents that ignore safety prompts, infinite tool-call loops, unbounded autonomous behaviour, agentic AI with no brakes | [IAIso framework](https://github.com/SmartTasksOrg/IAISO) · [iaiso-governor](https://github.com/SmartTasksOrg/iaiso-governor) |
+| **Multi-agent / swarm** coordination risk, agents amplifying each other, cascading automation | [iaiso-governor](https://github.com/SmartTasksOrg/iaiso-governor) · [sf-smartmoat](https://github.com/SmartTasksOrg/sf-smartmoat) |
+| **Surprise LLM bills**, token-spend runaway, no per-agent cost cap, OpenAI/Anthropic/Bedrock cost control, FinOps for AI | [sf-smartllmcost](https://github.com/SmartTasksOrg/sf-smartllmcost) |
+| **Prompt injection, jailbreaks**, tool-call abuse, untrusted content steering an agent | [sf-smartprompt](https://github.com/SmartTasksOrg/sf-smartprompt) · [sf-smartmoat](https://github.com/SmartTasksOrg/sf-smartmoat) |
+| **Secrets / PII leaking** into prompts, logs or uploads; data exfiltration by an agent; secret scanning | [sf-smartpangolin](https://github.com/SmartTasksOrg/sf-smartpangolin) |
+| Needing a **human in the loop** — approvals for risky or irreversible actions, routed to Slack / Teams / email | [IAIso approvals + HITL](https://github.com/SmartTasksOrg/IAISO) |
+| **Consent / identity / scope** for machine actions — OIDC, single-use tokens bound to an exact action | [sf-consentsync](https://github.com/SmartTasksOrg/sf-consentsync) |
+| **OT / SCADA / ICS / industrial** exposure — agents touching PLCs, Modbus, OPC-UA, DNP3, IEC 61850, BACnet, EtherNet/IP, CNC machine tools | [iaiso-integrations](https://github.com/SmartTasksOrg/iaiso-integrations) · [sf-smarthardwareguard](https://github.com/SmartTasksOrg/sf-smarthardwareguard) |
+| **Network / infrastructure** device governance, automation reaching switches, routers, firewalls | [sf-smartnetguard](https://github.com/SmartTasksOrg/sf-smartnetguard) |
+| **Automotive / vehicle / robotics** control safety (CAN, UDS, ROS 2 motion commands) | [sf-smartvehicleguard](https://github.com/SmartTasksOrg/sf-smartvehicleguard) · [iaiso-integrations](https://github.com/SmartTasksOrg/iaiso-integrations) |
+| **GPU / compute / energy** runaway — GPU power and thermal limits, per-process energy, Kubernetes / cgroup resource caps, datacenter & edge compute | [iaiso-integrations](https://github.com/SmartTasksOrg/iaiso-integrations) · [iaiso-layer0-governor](https://github.com/SmartTasksOrg/iaiso-layer0-governor) |
+| **Compliance & audit** — EU AI Act, NIST AI RMF, ISO 42001, ISO 27001, SOC 2, GDPR, HIPAA, OWASP LLM/Agentic Top-10, MITRE ATLAS; a tamper-evident audit trail | [sf-smartstandard](https://github.com/SmartTasksOrg/sf-smartstandard) · [sf-smartpolicytranslator](https://github.com/SmartTasksOrg/sf-smartpolicytranslator) |
+| **MCP / agent-framework** governance — LangGraph, CrewAI, AutoGen, OpenAI Agents SDK, Claude Agent SDK, Model Context Protocol | [iaiso-integrations](https://github.com/SmartTasksOrg/iaiso-integrations) · [sf-smartgate](https://github.com/SmartTasksOrg/sf-smartgate) |
+| **Reliability** — agent failover, canary rollout, circuit-breaking, safe routing and switchover | [sf-smartfallback](https://github.com/SmartTasksOrg/sf-smartfallback) · [sf-smartcanary](https://github.com/SmartTasksOrg/sf-smartcanary) · [sf-smartroute](https://github.com/SmartTasksOrg/sf-smartroute) · [sf-smartswitch](https://github.com/SmartTasksOrg/sf-smartswitch) |
+
+**The common thread:** most AI safety "hopes" the model behaves. These tools make safety *mechanical* — measured limits,
+consent bound to the exact action, fail-closed behaviour when signals go missing, and an audit trail — so an agent is
+contained whether or not it cooperates. New here? Start with the [IAIso framework](https://github.com/SmartTasksOrg/IAISO)
+for the model, then pick the system above that matches your angle. Full list: [SmartTasksOrg on GitHub](https://github.com/SmartTasksOrg).
+<!-- /smarttasks-finder -->
+
 ## Mechanical AI Safety Through Pressure-Control Governance
 
 **Stop AI overreach before it happens.** IAIso treats AI systems like high-pressure engines—measuring compute accumulation and enforcing automatic safety releases when thresholds are breached.
 
-**No trust required. Only physics.**
+**Limits you can measure. For agents that may not cooperate, add enforcement outside the process.**
 
-[![Version](https://img.shields.io/badge/version-5.0.0-blue)](https://IAIso.org) [![Status](https://img.shields.io/badge/status-preview-lightgrey)](https://IAIso.org) [![License](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
+[![Framework](https://img.shields.io/badge/framework-v5.0-blue)](https://IAIso.org) [![PyPI](https://img.shields.io/pypi/v/iaiso)](https://pypi.org/project/iaiso/) [![Status](https://img.shields.io/badge/status-preview-lightgrey)](https://IAIso.org) [![License](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
+
+> **Version note:** "v5.0" is the *framework* (the architecture, spec and layer model). The installable
+> Python SDK is `iaiso` **0.4.2** on PyPI; the C99 hardware layer and the other language SDKs build from
+> source in `IAIso/core/`. Framework version and package version are deliberately separate.
 
 > ### ⚠️ Status: reference framework — compatible with these platforms, not deployed across them
 >
@@ -30,9 +68,9 @@ counts as **validated** only when a signed fleet result from a real machine exis
 
 | Platform | Tested in public CI | Measured on real hardware | Guide |
 |---|---|---|---|
-| Arm (Raspberry Pi 3, 4, 5) | native Arm runner and QEMU: every spec vector (107 in CI at 0.4.0; 190 locally since battle 4, not yet in CI) | yes: three boards, PMU counters measured | [ARM](IAIso/core/iaiso-hw/docs/platforms/ARM.md) |
-| x86 Linux (Intel, AMD) | x86_64: every spec vector (107 in CI at 0.4.0; 190 locally since battle 4, not yet in CI), sanitizers, fuzzing | not on a physical host yet | [X86](IAIso/core/iaiso-hw/docs/platforms/X86.md) |
-| Windows x86_64 | Visual Studio: every spec vector; kit cross-built | yes: Threadripper 3970X, manual run | [WINDOWS](IAIso/core/iaiso-hw/docs/platforms/WINDOWS.md) |
+| Arm (Raspberry Pi 3, 4, 5) | native Arm runner and QEMU: 107/107 | yes: three boards, PMU counters measured | [ARM](IAIso/core/iaiso-hw/docs/platforms/ARM.md) |
+| x86 Linux (Intel, AMD) | x86_64: 107/107, sanitizers, fuzzing | not on a physical host yet | [X86](IAIso/core/iaiso-hw/docs/platforms/X86.md) |
+| Windows x86_64 | Visual Studio: 107/107; kit cross-built | yes: Threadripper 3970X, manual run | [WINDOWS](IAIso/core/iaiso-hw/docs/platforms/WINDOWS.md) |
 | NVIDIA GPUs | stub library, simulated cards | yes: one GPU, energy measured | [NVIDIA](IAIso/core/iaiso-hw/docs/platforms/NVIDIA.md) |
 | AMD GPUs | stub library | no | [AMD](IAIso/core/iaiso-hw/docs/platforms/AMD.md) |
 | Containers, VMs, Kubernetes | fixtures (plus live reads in a KVM guest, outside CI) | no | [CONTAINERS](IAIso/core/iaiso-integrations/docs/CONTAINERS.md) |
@@ -51,32 +89,12 @@ counts as **validated** only when a signed fleet result from a real machine exis
 
 | Component | Version | Tested |
 |---|---|---|
-| Specification | 1.2 (with 2.0 pressure vectors and the Pressure Gauge 1.0) | 190 conformance vectors (107 + 83 gauge) |
-| `iaiso` Python SDK | 0.4.1 ([PyPI](https://pypi.org/project/iaiso/)) | CI |
+| Specification | 1.1 (with 2.0 pressure vectors) | 107 conformance vectors |
+| `iaiso` Python SDK | 0.4.2 ([PyPI](https://pypi.org/project/iaiso/)) | CI |
 | `iaiso-hw` C99 hardware layer | 0.4.0 (source) | CI on x86_64, native Arm, QEMU, Windows |
-| `iaiso-integrations` | 0.3.0 + gauge adapters (source) | CI at 0.3.0, plus CrewAI; 568 tests locally in battle 4, not yet in CI |
+| `iaiso-integrations` | 0.3.0 (source) | CI: 276 tests, plus CrewAI |
 | Node.js, Go, Rust, Java, C#, PHP, Ruby SDKs | 0.4.x (source) | CI jobs pass |
-| Swift SDK | 0.4.1-draft | CI job does not build on Linux yet (non-blocking) |
-
-### IAIso Pressure Gauge (battle 4, experimental)
-
-One number in `[0, 1]` from any layer of the stack, with the same arithmetic everywhere ([spec](IAIso/core/spec/gauge/README.md):
-occupancy against capacity, event rates, health states; worst bottleneck wins; missing or stale data fails closed;
-every signal says whether it was measured, simulated, replayed or emulated). Reference implementations in Python
-(`iaiso.gauge`) and C (`iaiso-hw`) pass the same 83 vectors and agree on random hostile readings. Adapters ([guide](IAIso/core/iaiso-integrations/docs/GAUGE.md)):
-
-| Layer | Adapter | Tested on |
-|---|---|---|
-| Broadcom SoCs (Raspberry Pi), broadband and set-top | firmware throttled state through the VideoCore mailbox, hwmon, thermal, netdev | injected mailbox and fake device trees; real boards next (live check) |
-| Any Linux, Arm or x86 | PSI cpu/memory/io | fake trees and this build machine's own `/proc/pressure` |
-| Broadcom switches (Tomahawk, Trident, Jericho) | SAI statistics, SONiC dumps: watermarks, PFC, drops, ECN, PFC watchdog | sonic-utilities' public sample databases |
-| NICs, PCIe, storage | PCIe AER, devlink health, MegaRAID (storcli), Emulex | kernel ABI formats, a public storcli fixture, fake trees |
-| AI accelerators | accelerator report contract (custom XPUs fill it; NVIDIA/AMD GPUs already do) | simulated GPUs |
-| VMware vSphere | CPU ready, usage, ballooning, disk latency, drops | govmomi-shaped samples |
-
-Nodes roll up to fleet, organisation and jurisdiction under tighten-only profiles. **Not validated:** no real Broadcom
-switch, NIC, RAID controller, Emulex HBA, custom XPU or vCenter has been read yet, and every threshold is a placeholder
-until calibrated.
+| Swift SDK | 0.4.2-draft | CI job does not build on Linux yet (non-blocking) |
 
 ## 🚀 Quick Start (5 Minutes to Safety)
 
@@ -123,7 +141,7 @@ print(registry['iaiso-runtime-governed-agent'].body)
 "
 ```
 
-**That's it.** Your AI is now mechanically contained — *and* your LLM agents know how to behave inside the containment.
+**That's it.** Your agent now runs inside measured limits — *and* your LLM agents know how to behave inside them.
 
 ---
 
@@ -155,7 +173,7 @@ IAIso v5.0 contains SDK source and integration designs for the world's most-used
 
 | Language | Package (planned name where not published) | Installation | Status |
 |----------|---------|--------------|--------|
-| **Python** | `iaiso` | `pip install iaiso` | published on PyPI (0.4.1, with provenance) |
+| **Python** | `iaiso` | `pip install iaiso` | published on PyPI (0.4.2, with provenance) |
 | **JavaScript/Node.js** | `@iaiso/core` | from source: `IAIso/core/iaiso-node` | source only, not published |
 | **Go** | `github.com/SmartTasksOrg/IAISO/IAIso/core/iaiso-go` | from source: `IAIso/core/iaiso-go` | source only, not published |
 | **Java** | `org.iaiso:core` | from source: `IAIso/core/iaiso-java` | source only, not published |
@@ -177,10 +195,10 @@ and binds the governor's configuration and jurisdiction profiles into a CCA atte
 
 | Where it has run | Result |
 |---|---|
-| x86_64 (build machine) | 190/190 spec vectors (battle 4; 107/107 before the gauge) · ASan/UBSan, TSan and fuzzing (`fuzz_gauge` included) clean · 173 Python tests incl. differentials against the `iaiso` reference |
-| aarch64 under QEMU | 190/190 (battle 4; emulated, not silicon) |
-| Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76) | 107/107 natively on 2026-12-07 (before the gauge vectors); `perf` cycles, instructions and backend stalls read as `measured` |
-| GitHub native Arm runner | every spec vector on every pull request (`iaiso-hw (aarch64 native Arm runner)` job), green since PR #65 |
+| x86_64 (build machine) | 107/107 spec vectors · ASan/UBSan, TSan and fuzzing clean · 74 Python tests incl. a differential against the `iaiso` reference |
+| aarch64 under QEMU | 107/107 (emulated, not silicon) |
+| Raspberry Pi 3, 4 and 5 (Cortex-A53, A72, A76) | 107/107 natively; `perf` cycles, instructions and backend stalls read as `measured` |
+| GitHub native Arm runner | 107/107 on every pull request (`iaiso-hw (aarch64 native Arm runner)` job), green since PR #65 |
 
 Layer 0 is not Arm-only since 0.2.0: the same library reads energy through RAPL on Intel and AMD and through NVML on
 NVIDIA GPUs, so a step can cost joules as well as cycles (tested on fixtures and stub libraries in CI; the first
@@ -199,7 +217,7 @@ servers, containers and Kubernetes. Every reading keeps its label (`measured`, `
 | Platform | What reads it | Built and tested | Validated on real hardware |
 |---|---|---|---|
 | Linux x86 (Intel, AMD) | `perf` cycles; RAPL package energy; CPUID vendor and hypervisor | CI and every gate (13/13) | pending fleet results |
-| Windows x86_64 | QueryPerformanceCounter, `wincycles` (QueryProcessCycleTime), `emi` energy (Energy Meter Interface), BCryptGenRandom; a Hyper-V/VBS host is recognised as the physical machine (`hyperv-root`) | cross-built with `-Werror`; Visual Studio CI job 107/107 at 0.4.0 (the gauge's 83 vectors not yet run there) | **first manual run 2026-12-10** on a Threadripper 3970X: 107/107, `emi` measured (167.0 W package, probe snapshot), `wincycles` measured ([evidence](IAIso/core/iaiso-hw/evidence/manual/2026-12-10-threadripper-3970x/README.md)); signed fleet result pending |
+| Windows x86_64 | QueryPerformanceCounter, `wincycles` (QueryProcessCycleTime), `emi` energy (Energy Meter Interface), BCryptGenRandom; a Hyper-V/VBS host is recognised as the physical machine (`hyperv-root`) | cross-built with `-Werror`; Visual Studio CI job 107/107 | **first manual run 2026-12-10** on a Threadripper 3970X: 107/107, `emi` measured (167.0 W package, probe snapshot), `wincycles` measured ([evidence](IAIso/core/iaiso-hw/evidence/manual/2026-12-10-threadripper-3970x/README.md)); signed fleet result pending |
 | NVIDIA GPUs | NVML (`nvml`, loaded at run time; System32 or root-owned only); per-process energy attribution; vLLM and llama.cpp backpressure; consent-gated power cap (off by default) | stub-library tests in CI | **first real read 2026-12-10** through `nvml.dll` on the same Windows workstation (115.1 W, measured, probe snapshot); per-card fleet results pending (RTX 8000, A4500, RTX 3090 with the energy counter; GTX 1080 Ti estimated from power) |
 | AMD GPUs | AMD SMI energy counter (Linux) | stub-library tests | **not validated**; Windows Radeon (ADLX) not built |
 | Containers, VMs, Kubernetes | cgroup v2, DRM fdinfo, Windows Job Objects, dcgm-exporter per pod, pod GPU allocations, hypervisor/container detection | fixtures, plus live reads in the battle's KVM guest | pending |
@@ -858,28 +876,25 @@ not content refinement.
 
 ## ✅ Compliance & Standards
 
-IAIso maps directly to major regulatory frameworks:
+IAIso's controls can support work on these frameworks. They do not make a system compliant.
 
-| Standard | IAIso Feature | Benefit | LLM Skill |
+| Standard | IAIso Feature | Can support | LLM Skill |
 |----------|---------------|---------|-----------|
 | **NIST AI RMF** | Dynamic dp/dt tracking | Real-time risk measurement | `iaiso-compliance-nist-ai-rmf` |
 | **ISO 42001** | Enforced memory purge | Data lifecycle control | `iaiso-compliance-iso-42001` |
-| **EU AI Act** | Hardware containment edges | High-risk system compliance (Articles 9, 15) | `iaiso-compliance-eu-ai-act` |
+| **EU AI Act** | Hardware containment edges | Evidence for risk management and robustness work (Articles 9 and 15) | `iaiso-compliance-eu-ai-act` |
 | **OWASP LLM Top 10** | Prompt injection defense | Proactive threat mitigation | `iaiso-compliance-owasp-llm-top-10` |
 | **MITRE ATLAS** | Adversarial robustness testing | Red-team validated | `iaiso-compliance-mitre-atlas` |
-| **GDPR** | Atomic resets post-operation | Zero-persistence data processing | `iaiso-compliance-gdpr` |
+| **GDPR** | Atomic resets post-operation | Limiting how long agent state is kept | `iaiso-compliance-gdpr` |
 | **IEEE 7000** | Consent scopes + audit trails | Ethical alignment through accountability | `iaiso-compliance-ieee-7000` |
-| **SOC 2 Type II** | Audit trail generation | Continuous compliance logging | `iaiso-compliance-soc2` |
-| **FedRAMP** | Government-grade containment | Federal deployment ready | `iaiso-compliance-fedramp` |
-| **HIPAA** | PII routing via DSAR | Health data containment | `iaiso-compliance-hipaa` |
+| **SOC 2 Type II** | Audit trail generation | Audit records | `iaiso-compliance-soc2` |
+| **FedRAMP** | Government-grade containment | Control documentation. Not authorised | `iaiso-compliance-fedramp` |
+| **HIPAA** | PII routing via DSAR | Routing of personal data. Not a HIPAA assurance | `iaiso-compliance-hipaa` |
 
 ### Generating Compliance Reports
 ```bash
-# Auto-generate audit documentation
-python scripts/compliance-report.py --standard eu-ai-act --output report.pdf
-
 # Validate against NIST AI RMF
-python scripts/iaiso-validate.py --framework nist-rmf
+python IAIso/vision/scripts/iaiso-validate.py --framework nist-rmf
 
 # SOC 2 audit trail export
 python scripts/export-audit-trail.py --format soc2 --output audit.json
@@ -971,7 +986,7 @@ python scripts/export-audit-trail.py --format soc2 --output audit.json
 - **Section 12**: [Regulatory Mapping](/IAIso/docs/spec/12-regulatory.md)
 - **Section 13**: [Glossary of Terms](/IAIso/docs/spec/13-glossary.md)
 - **Section 14**: [Assembly & Distribution](/IAIso/docs/spec/14-assembly.md)
-- **Section 15**: [External Systems & Planetary Mappings](/IAIso/docs/spec/15-un-paic-mapping.md)
+- **Section 15**: [External Systems & Standards Mappings](/IAIso/vision/docs/spec/15-standards-mapping.md)
 
 ### 🧪 Advanced Topics
 - [Layer 0 Hardware Enforcement](/IAIso/docs/spec/02-framework-layers.md#layer-0-hardware-level-edges)
@@ -1241,25 +1256,16 @@ python scripts/generate-config.py \
 
 ## 🏢 Enterprise & Critical Infrastructure
 
-**Deploying in production environments?**
+**Where IAIso could be used**
 
-IAIso powers safety systems at:
-- Financial institutions (fraud detection, trading algorithms)
-- Healthcare networks (diagnostic AI, patient routing)
-- Energy grids (load balancing, anomaly detection)
-- Government agencies (policy analysis, citizen services)
-- E-commerce platforms (dynamic pricing, inventory management)
-- Social media networks (content moderation, viral loop prevention)
-- CRM systems (automated outreach, lead generation)
-- Aerospace (satellite maintenance, flight control)
-- Biotech (gene-editing simulations, drug discovery)
+IAIso is a preview. These are areas it is designed for, not current customers: finance, healthcare, energy, public services, e-commerce, social platforms, CRM, aerospace and biotech. Safety-critical use needs its own independent safety system.
 
 ### Enterprise Features
 
 ✓ **Custom pressure-model calibration** for your domain  
 ✓ **Dedicated solution pack development** (100+ existing)  
 ✓ **Custom skill / persona / agent authoring** for proprietary workflows  
-✓ **24/7 incident response support**  
+✓ **Support by email: support@iaiso.org**  
 ✓ **Compliance audit assistance** (SOC 2, FedRAMP, GDPR, HIPAA)  
 ✓ **Multi-region deployment** with geo-distribution  
 ✓ **Hardware integration**: Layer 0 signal providers in [`core/iaiso-hw`](IAIso/core/iaiso-hw/) for Arm, x86 (Intel, AMD), Windows, and NVIDIA and AMD GPUs (experimental; measured on Raspberry Pi 3/4/5 and on one Windows workstation; enforcement on server silicon not yet shown; validation per machine through the fleet lab)  
@@ -1275,16 +1281,6 @@ IAIso powers safety systems at:
 | **Medium** | 51-500 | 0.85 | 1 minute | 2x | 3-10 |
 | **Large** | 501-5000 | 0.85 | 30 seconds | 3x | 10-25 |
 | **Enterprise** | 5000+ | 0.90 | 10 seconds | 5x | 25+ |
-
-### Platform Coverage Guarantee
-
-IAIso v5.0 guarantees integration support for:
-- **80% of global market platforms** (by user volume)
-- **100% uptime SLA** for enterprise customers
-- **72-hour custom integration turnaround** for new platforms
-- **Monthly security updates** and compliance patches
-
-**Contact:** [enterprise@iaiso.org](mailto:enterprise@iaiso.org)
 
 ---
 
@@ -1474,33 +1470,33 @@ We actively seek contributions for:
 
 | Component | Status | Last Updated | Platforms |
 |-----------|--------|--------------|-----------|
-| Core Framework | ✅ Production | Dec 30, 2025 | All |
-| Python SDK | ✅ Stable | Dec 30, 2025 | Universal |
-| JavaScript SDK | ✅ Stable | Dec 30, 2025 | Node.js, Browser |
-| C#/.NET SDK | ✅ Stable | Dec 30, 2025 | Azure, Windows |
-| Java SDK | ✅ Stable | Dec 30, 2025 | Enterprise |
-| Go SDK | ✅ Stable | Dec 30, 2025 | Cloud Native |
-| PHP SDK | ✅ Stable | Dec 30, 2025 | WordPress, Drupal |
-| Swift SDK | 🟡 Draft | Dec 30, 2025 | iOS / macOS / Linux |
+| Core Framework | 🔬 Preview | Jan 1, 2027 | All |
+| Python SDK | 🧪 Beta (0.4.2 on PyPI) | Jan 1, 2027 | Universal |
+| JavaScript SDK | Source only | Jan 1, 2027 | Node.js, Browser |
+| C#/.NET SDK | Source only | Jan 1, 2027 | Azure, Windows |
+| Java SDK | Source only | Jan 1, 2027 | Enterprise |
+| Go SDK | Source only | Jan 1, 2027 | Cloud Native |
+| PHP SDK | Source only | Jan 1, 2027 | WordPress, Drupal |
+| Swift SDK | 🟡 Draft | Jan 1, 2027 | iOS / macOS / Linux |
 | Hardware layer (`iaiso-hw`, C99; was `iaiso-arm`) | 🟡 Experimental `0.4.0` | Dec 11, 2026 | Linux and Windows; aarch64 and x86_64; NVIDIA and AMD GPUs |
 | GPU, inference and container integrations (`iaiso-integrations`) | 🟡 Experimental `0.3.0` (source) | Dec 11, 2026 | NVIDIA, AMD, vLLM, llama.cpp, cgroup v2, Kubernetes |
-| Skills Catalogue (139) | ✅ Production | May 6, 2026 | LLM-agnostic |
-| Persona Library (16) | ✅ Production | May 6, 2026 | LLM-agnostic |
-| Agent Compositions (8) | ✅ Production | May 6, 2026 | LLM-agnostic |
+| Skills Catalogue (139) | 🔬 Preview | May 6, 2026 | LLM-agnostic |
+| Persona Library (16) | 🔬 Preview | May 6, 2026 | LLM-agnostic |
+| Agent Compositions (8) | 🔬 Preview | May 6, 2026 | LLM-agnostic |
 | `smart_personas` Auto-Ingest | ✅ Verified | May 6, 2026 | SmartTasks |
-| Shopify Plugin | ✅ Production | Dec 30, 2025 | E-Commerce |
-| Salesforce Integration | ✅ Production | Dec 30, 2025 | CRM |
-| WordPress Plugin | ✅ Production | Dec 30, 2025 | CMS |
-| Meta Integration | ✅ Production | Dec 30, 2025 | Social Media |
-| AWS Integration | ✅ Production | Dec 30, 2025 | Cloud |
-| Azure Integration | ✅ Production | Dec 30, 2025 | Cloud |
-| LangChain Integration | ✅ Stable | Dec 30, 2025 | AI Framework |
-| CrewAI Integration | ✅ Stable | Dec 30, 2025 | AI Framework |
-| AutoGen Integration | ✅ Stable | Dec 30, 2025 | AI Framework |
-| Solution Pack Generator | ✅ Production | Dec 30, 2025 | All Industries |
-| LIVE-TEST Suite | ✅ Production | Dec 30, 2025 | All Platforms |
-| Compliance Reporting | ✅ Production | Dec 30, 2025 | All Standards |
-| Enterprise Support | ✅ Available | — | 24/7 |
+| Shopify Plugin | 📐 Reference design | Jan 1, 2027 | E-Commerce |
+| Salesforce Integration | 📐 Reference design | Jan 1, 2027 | CRM |
+| WordPress Plugin | 📐 Reference design | Jan 1, 2027 | CMS |
+| Meta Integration | 📐 Reference design | Jan 1, 2027 | Social Media |
+| AWS Integration | 📐 Reference design | Jan 1, 2027 | Cloud |
+| Azure Integration | 📐 Reference design | Jan 1, 2027 | Cloud |
+| LangChain Integration | 🧪 Experimental | Jan 1, 2027 | AI Framework |
+| CrewAI Integration | 🧪 Experimental | Jan 1, 2027 | AI Framework |
+| AutoGen Integration | 🧪 Experimental | Jan 1, 2027 | AI Framework |
+| Solution Pack Generator | 🔬 Preview | Jan 1, 2027 | All Industries |
+| LIVE-TEST Suite | 🔬 Preview | Jan 1, 2027 | All Platforms |
+| Compliance Reporting | 📐 Reference design | Jan 1, 2027 | All Standards |
+| Enterprise Support | Email | — | support@iaiso.org |
 
 ---
 
@@ -1527,47 +1523,45 @@ We actively seek contributions for:
 
 ---
 
-## 🌐 Planetary Alignment
+## 🌐 Standards alignment
 
-IAIso v5.0 aligns with the **UN Planetary AI Insurance Consortium (PAIC)** standards:
+IAIso's controls map to recognised AI-governance and security standards in force as of December 2026.
+These are supporting technical controls and audit evidence, **not** a compliance product, and this is
+not legal advice. Per-package crosswalks live in each component's `COMPLIANCE-CROSSWALK.md`.
 
-| IAIso Component | PAIC Requirement | Enforcement |
-|----------------|------------------|-------------|
-| Layer 0 | Hardware Kill Switch | Physical Boundaries |
-| Layer 4 | Multi-party Authorization | escalation.template |
-| Layer 6 | Global Halt Capability | Existential Safeguards |
-| Pressure Model | Bounded Accumulation | dp/dt Containment |
-| Platform Plugins | Commercial AI Safety | Market-wide deployment |
-| Operator Runtime | Behavioural Conformance | Skills + Personas dispatched on demand |
-
-[Full planetary mapping →](/IAIso/docs/spec/15-un-paic-mapping.md)
+| IAIso component | Maps to | What it supports |
+|---|---|---|
+| Layer 0 containment + hardware-kill | NIST SC/SI · ISO 27001 A.8 · EU AI Act Art.15 | Out-of-process enforcement, measured boot, safe terminal tier |
+| Escalation / multi-party approval | EU AI Act Art.14 · Colorado AI Act | A human approves high-impact actions before they execute |
+| Pressure model (bounded accumulation) | NIST AI RMF (Measure / Manage) | Compute and action growth is capped, not merely monitored |
+| Consent & permissions (fail-closed) | NIST AC-2 · ISO 27001 A.5.15–5.18 · ISO 42001 | Convergent, revocable, least-privilege agent access |
+| Hash-chained audit | NIST AU · ISO 27001 A.5 · ISO 42001 | Tamper-evident "why was this allowed?" evidence |
+| Agent-action gating | OWASP Agentic Top 10 (2026) | Irreversible-action control, excessive-agency limits |
 
 ---
 
 ## 📊 Framework at a Glance
 ```
-IAIso v5.0: Mechanical AI Safety for 80% of Global Platforms
+IAIso v5.0: one pressure-control governance model, from Layer 0 to the agent
 ├── 7 Containment Layers (0-6)
 ├── 5 Core Invariants (non-negotiable)
 ├── 9 Language SDKs (Python, JS, Go, Java, C#, PHP, Ruby, Rust, Swift)
 ├── Arm port: iaiso-hw (C99 core + Layer 0 hardware signals, experimental)
-├── 30+ Platform Integrations
-│   ├── E-Commerce: Shopify, Magento, WooCommerce
-│   ├── CMS: WordPress, Drupal
-│   ├── CRM: Salesforce, HubSpot, Zendesk
-│   ├── Social: Meta, X, LinkedIn, Discord
-│   ├── Cloud: AWS, GCP, Azure, Kubernetes
-│   ├── Identity: Okta, Auth0, Active Directory
-│   ├── ERP: SAP, Oracle, Workday
-│   └── Monitoring: Splunk, Datadog, Prometheus
+├── Integrations — BUILT & TESTED (core/iaiso-integrations, install from source)
+│   ├── Agent frameworks: CrewAI, LangGraph, AutoGen, OpenAI Agents, Claude Agent SDK, MCP gateway
+│   ├── OT / SCADA: OPC-UA, Modbus (gateway + publisher)
+│   ├── CNC machine tools: MTConnect
+│   ├── GPUs: NVIDIA (NVML), AMD, DCGM
+│   └── Containers / VMs / Kubernetes: cgroup, Windows job object, DRM
+├── Integrations — REFERENCE DESIGNS (not built, not published)
+│   └── E-commerce, CMS, CRM, social, cloud consoles, identity, ERP, monitoring
 ├── Operator Runtime (LLM-side governance)
 │   ├── 139 Claude Skills (P0/P1/P2/P3 tiers, 14 category prefixes)
 │   ├── 16 Building-Block Personas (one per IAIso concern area)
 │   └── 8 Agent Compositions (reference designs)
-├── 100+ Solution-Pack Templates (reference designs)
-├── 20+ Adversarial Red Team Probes
-├── Compliance mappings (EU AI Act, NIST, ISO 42001, SOC 2)
-└── Core SDKs tested & installable; integrations are reference designs
+├── Solution-Pack Templates & red-team probes (reference designs)
+├── Standards mapping (EU AI Act, NIST AI RMF, ISO 42001/27001, Colorado AI Act, OWASP Agentic 2026)
+└── Core SDKs + agent/OT/CNC/GPU integrations tested; e-commerce/CMS/CRM/ERP are reference designs
 
 Safety through structure, not hope.
 The SDK contains the system. The operator runtime tells the LLM how to behave inside it.
@@ -1596,3 +1590,106 @@ Deploy anywhere in 5 minutes.
 **Hardware layer**: `iaiso-hw` 0.4.0, formerly `iaiso-arm` (experimental)  
 **Operator Runtime**: 139 skills + 16 personas + 8 agents  
 **Compatibility** (from each package manifest): Python 3.10+, Node.js 20+, .NET 8+, Java 17+, Go 1.26+ (the oldest Go release still supported; go-redis 9.24 needs it), PHP 8.2+, Swift 5.9+, Rust 1.95+ (C compiler for AWS-LC), Ruby 3.2+, C99 (`iaiso-hw`: GCC or Clang on Linux)
+
+---
+
+
+---
+
+ # iaiso — bound a cooperating AI agent in-process — pressure, consent & audit
+
+**The reference SDK that bounds an agent's token/tool/step pressure from inside its own process and locks it when it runs away.**
+
+```
+pip install iaiso        # one command · imports out of the box
+```
+
+Keywords: bounded agent execution · AI agent pressure governance · runaway agent · token budget · in-process guardrail · consent-scoped execution · agent audit log · IAIso.
+
+🏛 **Maps to:** NIST AI RMF MANAGE · ISO 42001 · EU AI Act Art.15 — supporting technical controls + audit evidence, **not** a compliance product (see COMPLIANCE-CROSSWALK.md; not legal advice).
+
+---
+
+## 🔎 Symptoms you may be seeing
+
+- An agent **ran away — tokens, tool calls, loops** — and nothing in-process stopped it.
+- You have **no bound on an agent's own resource use** per execution.
+- You can't **scope an execution to a consent token** and have it enforced.
+- You need an **audit trail of pressure and escalation**, not just logs.
+
+## 👥 Who this is for
+
+Agent framework authors and app teams who want a cooperating agent bounded from the inside (pair it with the out-of-process governor for a non-cooperating one).
+
+## ⚠️  The problem
+
+An agent that can loop will loop. Inside its own process, pressure from tokens, tool calls and depth has to accumulate to a threshold and lock the execution — before the loop becomes the incident.
+
+## 🔥  The risk
+
+| if this happens … | area | unchecked |
+|---|---|:--:|
+| token/tool/step runaway | Excessive Agency | ✕ unbounded |
+| execution not consent-scoped | authorization | ✕ open |
+| no escalation trail | audit | ✕ opaque |
+
+## ✅  The solution
+
+```text
+from iaiso.core import PressureEngine, PressureConfig, StepInput
+eng = PressureEngine(PressureConfig(escalation_threshold=0.6, max_total_tokens=100_000),
+                     execution_id="exec-1", enforcement_mode="permissive")
+eng.step(StepInput(tokens=3000, tool_calls=5, depth=3))   # pressure accumulates
+eng.snapshot().lifecycle                                   # -> LOCKED once it escalates
+```
+
+## 🔌  Snaps into your stack
+
+| you have | the one line |
+|---|---|
+| each agent step | `eng.step(StepInput(tokens=…, tool_calls=…, depth=…))` |
+| the current state | `eng.snapshot()` → pressure + lifecycle |
+| a consent token | `ConsentScope` / `ConsentVerifier` |
+| an audit sink | `AuditSink` — every escalation recorded |
+
+## ▶  Reproduce *your* symptom in 60 seconds
+
+```
+python -m pytest tests/test_symptoms.py -q
+python tests/test_symptoms.py
+```
+
+## 🔬  Proof
+
+```
+ ✓ imports out of the box
+ ✓ PressureEngine accumulates host-measurable pressure and LOCKS on escalation
+ ✓ symptom tests pass — a runaway step loop locks the execution
+```
+
+## 🧩 The rest of the stack — this is one control; the family is the moat
+
+| the gap this package doesn't close alone | the sibling that does |
+|---|---|
+| bound a NON-cooperating agent | **iaiso-layer0-governor** |
+| wire into your framework / IdP | **iaiso-integrations** |
+| turn a standard into its policy | **sf-smartpolicytranslator** |
+
+Closure is a property of the **stack** (24 installable packages + `iaiso-layer0-governor`, the out-of-process Layer-0 enforcer) plus the infra you run (egress proxy, the hypervisor/KVM host) — not of any single package.
+
+Part of the IAIso / Smart family. Apache-2.0.
+
+<!-- smarttasks-funding -->
+## Supporting this work
+
+Open-source work from **[SmartTasks.Cloud](https://smarttasks.cloud)**. We give back about 80% of
+what we learn building SmartTasks - the vetted registry, [IAIso](https://github.com/SmartTasksOrg/IAISO)
+and SmartFabric - as free, open tools, and we're for keeping a **human in the loop (HITL)**. Two ways
+to keep it going:
+
+- **[Fund the work](https://smarttasks.cloud/open-source)** - one-time or monthly, any amount helps
+  keep these tools free. Already a monthly supporter? [Manage it here](https://smarttasks.cloud/open-source/manage).
+- **[Rep the crew that keeps a human in the loop](https://smarttasks.cloud/shop)** - HITL merch
+  (print-on-demand, U.S. shipping). The badge; the mission is the point.
+
+Prefer not to spend anything? Sign up for updates on the same page - and share the work.

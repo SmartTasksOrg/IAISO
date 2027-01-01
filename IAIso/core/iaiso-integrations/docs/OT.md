@@ -58,8 +58,23 @@ if result.verdict.decision == "escalate":
 |---|---|---|
 | OPC UA | implemented, tested against an asyncua simulator | use `security=` (SignAndEncrypt + certificates) in production; node ids come from your map (use the kit's `browse`) |
 | Modbus TCP | implemented, tested against a pymodbus server | **no authentication and no timestamps**: put the gateway on an isolated segment and allow only it to reach the PLC's port; values are checked for encodability (scale, sign, uint16) |
-| DNP3 | interface only (not proven) | `Dnp3Adapter` raises `NotImplementedError`; implement `PlantAdapter` over a DNP3 master with Secure Authentication |
-| IEC 61850 | interface only (not proven) | same |
+| DNP3 | **read-only, sim-tested, not device-proven** | `Dnp3Adapter` (adapters/readonly.py): read path, `(group,index)` addressing, scaling, source timestamp and validation built and tested against `SimPointReader`; writes refuse. Supply a `PointReader` over a reviewed DNP3 master (Secure Authentication) and complete the checklist below before enabling writes |
+| IEC 61850 | **read-only, sim-tested, not device-proven** | `Iec61850Adapter`: object reference + functional constraint addressing, keeps the data attribute timestamp; same read-only-until-reviewed rule |
+| BACnet/IP | **read-only, sim-tested, not device-proven** | `BacnetAdapter`: `(object_type, instance, property)` addressing, present-value is REAL (float32) and has no timestamp |
+| EtherNet/IP (CIP) | **read-only, sim-tested, not device-proven** | `EtherNetIpAdapter`: Logix tag / CIP path addressing, no inherent timestamp |
+
+### Device-test checklist for the read-only adapters
+
+None of DNP3, IEC 61850, BACnet/IP or EtherNet/IP has been run against a real device. Before one leaves read-only:
+
+1. Implement a `PointReader` (adapters/readonly.py) over a reviewed protocol stack - there is no maintained pure-Python
+   stack pinned for these; wrap a vendor or C/Rust library.
+2. Run the **read** path against the device: confirm each point's address, engineering scale and (for DNP3/IEC 61850)
+   the source timestamp against a known reference reading.
+3. Review and implement the **write** path separately - it is intentionally absent here. Add encodability checks to the
+   point's `representable()` for the device's actual wire type (int16/int32/float32), the way Modbus does.
+4. Run in dry run first, review the audit, then enable writes per tag.
+5. Keep the gateway on an isolated segment; prove interlocks/SIS hold with the gateway stopped.
 
 ## Mapping to the joint CISA/ASD guidance (3 Dec 2025)
 
