@@ -118,27 +118,45 @@ _default_fetch_text = fetch_text   # InferenceMonitor's keyword parameter of the
 @dataclass(frozen=True)
 class ServerProfile:
     name: str
-    running: str
-    waiting: str | None
+    running: str | None          # concurrently-running requests gauge; None if the server exposes only a queue
+    waiting: str | None          # queued/pending requests gauge
     kv_usage: str | None         # 0..1 fraction
-    prompt_tokens: str
-    generated_tokens: str
+    prompt_tokens: str | None    # cumulative counter; None (with generated_tokens None) if no token totals are exposed
+    generated_tokens: str | None
+
+    def __post_init__(self):
+        if self.running is None and self.waiting is None:
+            raise ValueError(f"server profile {self.name!r} needs a running or a waiting metric")
+        if (self.prompt_tokens is None) != (self.generated_tokens is None):
+            raise ValueError(f"server profile {self.name!r} must set both token metrics or neither")
 
 
 VLLM = ServerProfile("vllm", "vllm:num_requests_running", "vllm:num_requests_waiting", "vllm:kv_cache_usage_perc",
                      "vllm:prompt_tokens_total", "vllm:generation_tokens_total")
 LLAMACPP = ServerProfile("llama.cpp", "llamacpp:requests_processing", "llamacpp:requests_deferred", None,
                          "llamacpp:prompt_tokens_total", "llamacpp:tokens_predicted_total")
+# Added in-session (composer build, not a governed battle). Metric names are from each server's own metrics docs and
+# should be confirmed against your deployed version's /metrics output, since names drift across releases. Servers that
+# expose no token totals leave both token fields None (deltas are then None). Triton core exposes only a pending-request
+# gauge; its TensorRT-LLM backend adds active-request and KV-cache metrics keyed by label, which need label-aware
+# scraping (see docs/INFERENCE.md) rather than a bare metric name.
+TGI = ServerProfile("tgi", "tgi_batch_current_size", "tgi_queue_size", None,
+                    "tgi_request_input_length_sum", "tgi_request_generated_tokens_sum")
+SGLANG = ServerProfile("sglang", "sglang:num_running_reqs", "sglang:num_queue_reqs", "sglang:token_usage",
+                       "sglang:prompt_tokens_total", "sglang:generation_tokens_total")
+RAYSERVE = ServerProfile("ray-serve", "ray_serve_replica_processing_queries", "ray_serve_deployment_queued_queries",
+                         None, None, None)
+TRITON = ServerProfile("triton", None, "nv_inference_pending_request_count", None, None, None)
 
 
 @dataclass(frozen=True)
 class InferenceReading:
     server: str
-    running: float
+    running: float | None
     waiting: float | None
     kv_usage: float | None
-    prompt_tokens_delta: float
-    generated_tokens_delta: float
+    prompt_tokens_delta: float | None       # None when the server exposes no token totals
+    generated_tokens_delta: float | None
 
 
 class InferenceMonitor:
@@ -171,19 +189,24 @@ class InferenceMonitor:
             text = self._fetch_text(self.url)
             m, peak = parse_prometheus(text), parse_prometheus_max(text)
         p = self.profile
-        if p.running not in m or p.prompt_tokens not in m or p.generated_tokens not in m:
-            missing = [k for k in (p.running, p.prompt_tokens, p.generated_tokens) if k not in m]
+        primary = p.running if p.running is not None else p.waiting   # at least one is set (ServerProfile invariant)
+        required = [primary] + ([p.prompt_tokens, p.generated_tokens] if p.prompt_tokens is not None else [])
+        missing = [k for k in required if k not in m]
+        if missing:
             raise MetricsError(f"{p.name} metrics missing {missing} (is the metrics endpoint enabled?)")
         with self._lock:
-            pt, gt = m[p.prompt_tokens], m[p.generated_tokens]
-            dp = dg = 0.0
-            if self._base is not None:
-                if pt < self._base[0] or gt < self._base[1]:
-                    self.restarts += 1
-                else:
-                    dp, dg = pt - self._base[0], gt - self._base[1]
-            self._base = (pt, gt)
-            r = InferenceReading(p.name, m[p.running], m.get(p.waiting) if p.waiting else None,
+            dp = dg = None
+            if p.prompt_tokens is not None:
+                pt, gt = m[p.prompt_tokens], m[p.generated_tokens]
+                dp = dg = 0.0
+                if self._base is not None:
+                    if pt < self._base[0] or gt < self._base[1]:
+                        self.restarts += 1
+                    else:
+                        dp, dg = pt - self._base[0], gt - self._base[1]
+                self._base = (pt, gt)
+            r = InferenceReading(p.name, m.get(p.running) if p.running else None,
+                                 m.get(p.waiting) if p.waiting else None,
                                  peak.get(p.kv_usage) if p.kv_usage else None, dp, dg)
             self.latest = r
         if self.signals is not None:
@@ -212,5 +235,6 @@ def backpressure_check(monitor: InferenceMonitor, *, max_waiting: float = 8.0, k
     return inference_backpressure
 
 
-__all__ = ["MetricsError", "parse_prometheus", "parse_prometheus_max", "fetch_metrics", "fetch_text", "ServerProfile", "VLLM", "LLAMACPP", "InferenceReading",
+__all__ = ["MetricsError", "parse_prometheus", "parse_prometheus_max", "fetch_metrics", "fetch_text", "ServerProfile",
+           "VLLM", "LLAMACPP", "TGI", "SGLANG", "RAYSERVE", "TRITON", "InferenceReading",
            "InferenceMonitor", "backpressure_check"]

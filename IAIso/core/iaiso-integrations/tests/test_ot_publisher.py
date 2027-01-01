@@ -1,7 +1,8 @@
 import asyncio
 
 from iaiso_integrations.ot import ConduitGateway, OneWayPublisher, TagPolicy
-from iaiso_integrations.ot.adapters.unbuilt import Dnp3Adapter, Iec61850Adapter
+from iaiso_integrations.ot.adapters.readonly import (BacnetAdapter, Dnp3Adapter, EtherNetIpAdapter, Iec61850Adapter,
+                                                     ReadOnlyError, SimPointReader)
 from test_ot_gateway import MemPlant
 
 import pytest
@@ -23,7 +24,10 @@ async def test_publisher_is_outbound_only(make_gov):
     assert len(out) >= 2
 
 
-def test_unbuilt_protocols_say_so():
-    for cls in (Dnp3Adapter, Iec61850Adapter):
-        with pytest.raises(NotImplementedError, match="not proven"):
-            cls()
+async def test_readonly_protocols_refuse_writes():
+    # DNP3, IEC 61850, BACnet and EtherNet/IP are read-only until reviewed: reads work (here against a simulator),
+    # writes refuse. They are not device-proven - see docs/OT.md.
+    for cls in (Dnp3Adapter, Iec61850Adapter, BacnetAdapter, EtherNetIpAdapter):
+        a = cls(SimPointReader({}), {}, label="simulated")
+        with pytest.raises(ReadOnlyError, match="read-only until reviewed"):
+            await a.write("Pump", 10.0)
